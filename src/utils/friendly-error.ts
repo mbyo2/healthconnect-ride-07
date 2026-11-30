@@ -88,6 +88,16 @@ const MAPPINGS: Array<{ pattern: RegExp; message: string }> = [
     pattern: /invalid email|email address.*invalid|validate email/i,
     message: "That email address doesn't look right. Check it and try again.",
   },
+  {
+    // GoTrue 500 when the confirmation email cannot be delivered
+    // (e.g. undeliverable domain, no MX): "Error sending confirmation
+    // email". The signup is rolled back server-side — no account is
+    // created — so the user must fix the address and retry.
+    pattern:
+      /error sending (a |the )?confirmation email|confirmation email.*(could not be sent|failed|error)|could not send.*confirmation/i,
+    message:
+      "We couldn't send the confirmation email to that address. Check the email for typos and try again — or use a different email address.",
+  },
 ];
 
 /** Heuristics for "this is a system message, not crafted copy". */

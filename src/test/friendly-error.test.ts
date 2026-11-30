@@ -106,4 +106,17 @@ describe("friendlyErrorMessage", () => {
       friendlyErrorMessage(new Error("Request rate limit reached")),
     ).toContain("wait a moment");
   });
+
+  it("maps GoTrue confirmation-email send failure to plain-language copy (F4, wave 2 2026-11-30)", () => {
+    // Exact GoTrue 500 message for an undeliverable domain: sign-up is
+    // rolled back server-side, so the user must fix the address and retry.
+    // The raw system text must never reach a toast verbatim.
+    const msg = friendlyErrorMessage(
+      new Error("Error sending confirmation email"),
+      "Failed to create account",
+    );
+    expect(msg).toContain("couldn't send the confirmation email");
+    expect(msg).toContain("Check the email for typos");
+    expect(msg).not.toContain("Error sending confirmation email");
+  });
 });
