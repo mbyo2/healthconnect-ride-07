@@ -675,6 +675,9 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
   [USER_ROLES.RADIOGRAPHER]: dedupeRoutes([
     ...COMMON_ROUTES,
     ...PROVIDER_CORE_ROUTES,
+    '/imaging',             // perform imaging orders (acquire) — the cadre
+                            // that runs the scanner; final reporting stays
+                            // radiologist-gated (see imaging_results RLS)
     '/ai-diagnostics',      // imaging AI support
     '/health-analytics',
     '/telemedicine',        // teleradiology

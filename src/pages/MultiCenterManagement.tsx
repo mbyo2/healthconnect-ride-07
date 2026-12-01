@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useInstitutionAffiliation } from "@/hooks/useInstitutionAffiliation";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import {
   Building2, Network, Plus, Settings, Users, DollarSign,
   TrendingUp, Globe, MapPin, Phone, Mail, CheckCircle, XCircle,
@@ -62,6 +64,7 @@ interface Country {
 
 export const MultiCenterManagement = () => {
   const navigate = useNavigate();
+  const { institutionId } = useInstitutionAffiliation();
   const [loading, setLoading] = useState(true);
   const [networks, setNetworks] = useState<InstitutionNetwork[]>([]);
   const [members, setMembers] = useState<NetworkMember[]>([]);
@@ -113,10 +116,19 @@ export const MultiCenterManagement = () => {
   };
 
   const handleCreateNetwork = async () => {
+    // Networks are owned by their headquarters institution: the RLS
+    // policy only lets the HQ institution's admin (or its cxo, or a
+    // platform admin) create one, and a NULL headquarters_id fails
+    // closed. The active workspace institution is the headquarters.
+    if (!institutionId) {
+      toast.error("Link your account to a facility first — the network needs a headquarters institution.");
+      return;
+    }
     try {
       const { error } = await supabase.from("institution_networks").insert({
         network_name: networkForm.network_name,
         network_type: networkForm.network_type,
+        headquarters_id: institutionId,
         shared_services: {},
         centralized_pricing: networkForm.centralized_pricing,
         centralized_inventory: networkForm.centralized_inventory,

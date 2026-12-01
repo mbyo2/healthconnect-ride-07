@@ -350,7 +350,7 @@ const AppContent = () => {
             <Route path="/icu" element={<RouteGuard requireRoles={['doctor', 'specialist', 'medical_licentiate', 'clinical_officer', 'nurse', 'registered_nurse', 'enrolled_nurse']}><ICUPage /></RouteGuard>} />
             <Route path="/maternal-child" element={<RouteGuard requireRoles={['doctor', 'midwife', 'nurse', 'clinical_officer']}><MaternalChildPage /></RouteGuard>} />
             <Route path="/ipd-wards" element={<RouteGuard requireRoles={['doctor', 'nurse', 'clinical_officer', 'receptionist']}><IPDWards /></RouteGuard>} />
-            <Route path="/imaging" element={<RouteGuard requireRoles={['doctor', 'specialist', 'medical_licentiate', 'clinical_officer', 'dentist', 'radiologist']}><ImagingPage /></RouteGuard>} />
+            <Route path="/imaging" element={<RouteGuard requireRoles={['doctor', 'specialist', 'medical_licentiate', 'clinical_officer', 'dentist', 'radiologist', 'radiographer']}><ImagingPage /></RouteGuard>} />
             <Route path="/drug-stock" element={<RouteGuard requireRoles={['pharmacist', 'doctor', 'specialist', 'clinical_officer', 'institution_admin', 'inventory_manager']}><DrugStockPage /></RouteGuard>} />
             <Route path="/hospital-inventory" element={<RouteGuard requireRoles={['pharmacist', 'doctor', 'specialist', 'clinical_officer', 'institution_admin', 'inventory_manager']}><HospitalInventoryPage /></RouteGuard>} />
             <Route path="/teaching-research" element={<RouteGuard requireRoles={['doctor', 'specialist', 'institution_admin']}><TeachingResearchPage /></RouteGuard>} />
