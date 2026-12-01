@@ -380,7 +380,7 @@ export const Imaging = ({ hospital }: { hospital: any }) => {
               <label className="text-sm font-semibold">Report status</label>
               <select className="input w-full" disabled={isFinal} value={resultForm.status} onChange={(e) => setResultForm({ ...resultForm, status: e.target.value })}>
                 <option value="draft">Draft — still being written</option>
-                <option value="preliminary">Preliminary — radiographer's evaluation, final report to follow</option>
+                <option value="preliminary">Preliminary — radiologist's evaluation, final report to follow</option>
                 <option value="final">Final — radiologist's signed report</option>
               </select>
               <p className="text-xs text-muted-foreground mt-1">

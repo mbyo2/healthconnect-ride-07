@@ -271,8 +271,8 @@ export function PrescriptionFulfillment() {
 
       // FEFO-dispense the batch ledger, one atomic call per line, linked to
       // the prescription row it fulfills.
+      const createdIds: string[] = ((createdRows as any[]) || []).map((r: any) => r.id);
       try {
-        const createdIds: string[] = ((createdRows as any[]) || []).map((r: any) => r.id);
         for (let i = 0; i < dispenseLines.length; i++) {
           const line = dispenseLines[i];
           await dispenseFEFO(institutionId, line.inventoryTable, line.inventoryItemId, line.quantity, {
@@ -287,6 +287,25 @@ export function PrescriptionFulfillment() {
         throw new Error(
           `Prescriptions recorded but stock dispense failed: ${fefoError?.message || "FEFO dispense failed"}. Retry from the queue.`
         );
+      }
+
+      // Wave 3: the server-side INSERT trigger forces new rows to 'pending'
+      // (a prescription cannot be born filled — no stock has moved yet), so
+      // flip the just-dispensed rows to 'filled' now that FEFO has moved
+      // the stock. The UPDATE gate permits this only when dispensed >=
+      // quantity; a failure here leaves the rows 'pending' (safe — they can
+      // be flipped from the queue once the stock is confirmed), never
+      // falsely filled.
+      for (const id of createdIds) {
+        const { error: fillError } = await (supabase as any)
+          .from("comprehensive_prescriptions")
+          .update({ status: "filled", fulfillment_status: "filled" })
+          .eq("id", id);
+        if (fillError) {
+          throw new Error(
+            `Stock dispensed but the prescription could not be marked filled: ${friendlyErrorMessage(fillError)}. Retry from the queue.`
+          );
+        }
       }
 
       toast({
