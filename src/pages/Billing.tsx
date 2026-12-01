@@ -28,6 +28,10 @@ import {
   serviceLinesSubtotal,
 } from "@/lib/invoicePricing";
 import { friendlyErrorMessage } from "@/utils/friendly-error";
+import {
+  mapHospitalBillToInvoice,
+  type HospitalBillRow,
+} from "@/lib/hospitalBillingDisplay";
 
 interface Invoice {
   id: string;
@@ -55,6 +59,15 @@ interface Invoice {
   zra_declared_at?: string | null;
   zra_credit_note_rcpt_no?: string | null;
   zra_credit_note_at?: string | null;
+  // C-D1 (2026-12-01): hospital bills (create_hospital_bill writes
+  // ONLY hospital_billing) are merged into this list as read-only
+  // rows — see fetchInvoices. They are never payable here: no
+  // billing_payments / Lenco / refund action may target them, and they
+  // carry no zra_* fields so the ZRA block can never render for them.
+  source?: 'manual' | 'hospital';
+  insurance_provider?: string | null;
+  patient_portion?: number | null;
+  insurer_portion?: number | null;
 }
 
 export const Billing = () => {
@@ -136,7 +149,52 @@ export const Billing = () => {
       }
       const { data, error } = await query;
       if (error) throw error;
-      setInvoices(data || []);
+      const manual = (data || []).map((inv: any) => ({ ...inv, source: 'manual' as const }));
+
+      // C-D1: hospital bills live in hospital_billing, not
+      // billing_invoices — merge them in as read-only rows so a billed
+      // patient no longer sees an empty Billing page. Deliberately
+      // NOT a database mirror (see hospitalBillingDisplay.ts): a
+      // mirror would put hospital bills on the ZRA declaration path
+      // and create a second payable ledger.
+      let hospital: Invoice[] = [];
+      try {
+        let hbQuery = supabase.from("hospital_billing").select("*").order("created_at", { ascending: false }).limit(100);
+        if (institutionId) {
+          hbQuery = hbQuery.eq("hospital_id", institutionId);
+        } else if (user?.id) {
+          hbQuery = hbQuery.eq("patient_id", user.id);
+        } else {
+          hbQuery = hbQuery.eq("patient_id", "00000000-0000-0000-0000-000000000000");
+        }
+        const { data: hbData, error: hbError } = await hbQuery;
+        if (!hbError && hbData && hbData.length > 0) {
+          const patientIds = [...new Set(hbData.map((b: any) => b.patient_id).filter(Boolean))];
+          const names = new Map<string, string>();
+          if (patientIds.length > 0) {
+            const { data: profs } = await supabase
+              .from("profiles")
+              .select("id, first_name, last_name")
+              .in("id", patientIds as string[]);
+            ((profs || []) as any[]).forEach((p) =>
+              names.set(p.id, `${p.first_name || ""} ${p.last_name || ""}`.trim() || "Patient"),
+            );
+          }
+          hospital = (hbData as unknown as HospitalBillRow[]).map((b) =>
+            mapHospitalBillToInvoice(b, names.get(b.patient_id) || "Patient"),
+          );
+        }
+      } catch (hbErr) {
+        // Hospital bills are additive to this list — never fail the
+        // whole page when they cannot be read.
+        console.error("Failed to fetch hospital bills:", hbErr);
+      }
+
+      setInvoices(
+        [...manual, ...hospital].sort(
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+        ),
+      );
     } catch (err) {
       console.error("Failed to fetch invoices:", err);
       toast.error("Failed to load invoices");
@@ -372,6 +430,8 @@ export const Billing = () => {
     switch (status) {
       case "paid":
         return <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800"><CheckCircle className="h-3 w-3" /> Paid</span>;
+      case "partial":
+        return <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800"><Clock className="h-3 w-3" /> Partially paid</span>;
       case "overdue":
         return <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800"><AlertCircle className="h-3 w-3" /> Overdue</span>;
       default:
@@ -429,6 +489,9 @@ export const Billing = () => {
                     <div className="flex items-center gap-3">
                       <h3 className="font-semibold">{invoice.invoice_number}</h3>
                       {getStatusBadge(invoice.status)}
+                      {invoice.source === "hospital" && (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200">Hospital bill</span>
+                      )}
                     </div>
                     <p className="text-sm text-muted-foreground mt-1">
                       {invoice.patient_name} • {new Date(invoice.created_at).toLocaleDateString()}
@@ -437,6 +500,16 @@ export const Billing = () => {
                     {invoice.balance > 0 && (
                       <p className="text-sm text-muted-foreground">Balance: {formatPrice(invoice.balance)}</p>
                     )}
+                    {invoice.source === "hospital" && (invoice.insurer_portion ?? 0) > 0 && (
+                      <p className="text-sm text-muted-foreground">
+                        Patient pays {formatPrice(invoice.patient_portion ?? invoice.balance)}
+                        {invoice.insurance_provider ? ` · Insurer ${invoice.insurance_provider} ${formatPrice(invoice.insurer_portion ?? 0)}` : ""}
+                      </p>
+                    )}
+                    {/* ZRA badges render only for declared manual invoices.
+                        Hospital bills (source 'hospital') carry no zra_*
+                        fields, so no fiscal badge can ever appear for
+                        them — hospital_billing never declares to ZRA. */}
                     {isZambia && invoice.zra_declaration_status === "declared" && (
                       <p className="inline-flex items-center gap-1 mt-2 px-2 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
                         <Landmark className="h-3 w-3" /> ZRA declared{invoice.zra_rcpt_no ? ` · Receipt ${invoice.zra_rcpt_no}` : ""}
@@ -465,7 +538,7 @@ export const Billing = () => {
                     <Button variant="outline" size="sm" className="min-h-[44px]" onClick={() => handleDownloadReceipt(invoice)}>
                       <Download className="h-4 w-4 mr-1" /> PDF
                     </Button>
-                    {invoice.status !== "paid" && (
+                    {invoice.status !== "paid" && invoice.source !== "hospital" && (
                       <>
                         {institution?.payment_mode === "own" ? (
                           <p className="text-xs text-muted-foreground italic">
@@ -481,7 +554,12 @@ export const Billing = () => {
                         </Button>
                       </>
                     )}
-                    {(invoice.status === "paid" || invoice.status === "partial") && (
+                    {invoice.status !== "paid" && invoice.source === "hospital" && (
+                      <p className="text-xs text-muted-foreground italic">
+                        Hospital bill — pay or manage it in Hospital Billing.
+                      </p>
+                    )}
+                    {(invoice.status === "paid" || invoice.status === "partial") && invoice.source !== "hospital" && (
                       <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => { setRefundReason(""); setRefundTarget(invoice); }}>
                         <Undo2 className="h-4 w-4 mr-1" /> Refund
                       </Button>
