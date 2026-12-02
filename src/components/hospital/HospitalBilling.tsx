@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, DollarSign, CheckCircle, Loader2, Receipt, AlertCircle, ShieldPlus } from "lucide-react";
+import { Plus, Banknote, CheckCircle, Loader2, Receipt, AlertCircle, ShieldPlus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrency } from "@/hooks/use-currency";
@@ -588,7 +588,7 @@ export const HospitalBilling = ({ hospital, admissions, invoices, onRefresh }: B
       {/* KPI Strip — restrained, semantic colors only */}
       <div className="grid grid-cols-3 gap-4">
         {[
-          { label: "Total Billed", value: formatPrice(totalRevenue), color: "#0073ea", icon: <DollarSign className="h-5 w-5" /> },
+          { label: "Total Billed", value: formatPrice(totalRevenue), color: "#0073ea", icon: <Banknote className="h-5 w-5" /> },
           { label: "Collected", value: formatPrice(paidAmount), color: "#00c875", icon: <CheckCircle className="h-5 w-5" /> },
           { label: "Outstanding", value: formatPrice(pendingAmount), color: "#e2445c", icon: <AlertCircle className="h-5 w-5" /> },
         ].map((c) => (
@@ -687,7 +687,7 @@ export const HospitalBilling = ({ hospital, admissions, invoices, onRefresh }: B
         </div>
       ) : (
         <div className="text-center py-12 text-xs text-muted-foreground">
-          <DollarSign className="h-10 w-10 mx-auto mb-2 opacity-30" />
+          <Banknote className="h-10 w-10 mx-auto mb-2 opacity-30" />
           <p className="font-bold">No invoices yet. Generate your first invoice above.</p>
         </div>
       )}

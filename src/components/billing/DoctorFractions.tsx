@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Percent, Plus, Trash2, DollarSign } from "lucide-react";
+import { Percent, Plus, Trash2, Banknote } from "lucide-react";
 import { toast } from "sonner";
 import { friendlyErrorMessage } from "@/utils/friendly-error";
 import {
@@ -342,7 +342,7 @@ export function DoctorFractionEarnings({ doctorId }: { doctorId?: string }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <DollarSign className="h-4 w-4" />
+          <Banknote className="h-4 w-4" />
           Fraction Earnings
         </CardTitle>
       </CardHeader>

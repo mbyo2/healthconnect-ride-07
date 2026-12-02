@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Clock, CheckCircle2, FileText, DollarSign, Plus, Loader2 } from 'lucide-react';
+import { Clock, CheckCircle2, FileText, Banknote, Plus, Loader2 } from 'lucide-react';
 import { ListSkeleton } from '@/components/ui/list-skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useHospitalModule } from '@/hooks/useHospitalModule';
@@ -17,6 +17,7 @@ import { EntitySelect, type EntityOption } from '@/components/ui/EntitySelect';
 import { InsurerQuickCreateDialog } from './InsurerQuickCreateDialog';
 import { useInstitutionTeam } from '@/hooks/useInstitutionTeam';
 import { friendlyErrorMessage } from '@/utils/friendly-error';
+import { buildTpaClaimInsert, insurerSearchOrFilter } from '@/lib/tpaClaims';
 import { InstitutionPatientPicker } from './InstitutionPatientPicker';
 import type { InstitutionPatient } from '@/lib/patients';
 
@@ -27,13 +28,17 @@ export const InsuranceTPA = ({ hospital }: { hospital: any }) => {
   const { isPlatformAdmin } = useInstitutionTeam(null);
 
   const searchInsurers = async (term: string): Promise<EntityOption[]> => {
-    const t = term.trim();
     let query = (supabase.from('insurance_providers' as any) as any)
       .select('id, name, code')
       .eq('is_active', true)
       .order('name')
       .limit(25);
-    if (t) query = query.ilike('name', `%${t}%`);
+    // Match the payer CODE as well as the name: NHIMA's directory name
+    // is "National Health Insurance Management Authority", so a
+    // name-only search for "NHIMA" returned no rows and the picker
+    // reported "No insurer matches 'NHIMA'" (round-3 fix).
+    const orFilter = insurerSearchOrFilter(term);
+    if (orFilter) query = query.or(orFilter);
     const { data } = await query;
     return ((data as any[]) || []).map((p) => ({
       id: p.id,
@@ -84,6 +89,11 @@ export const InsuranceTPA = ({ hospital }: { hospital: any }) => {
     }
   };
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Inline, persistent create-claim error (round-3 fix): a failed
+  // submission must say so inside the dialog, in plain language —
+  // never spin and silently re-enable (the phantom-column failure
+  // looked exactly like that to the user).
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [claimForm, setClaimForm] = useState({
     patient_name: '',
     insurance_provider: '',
@@ -193,32 +203,32 @@ export const InsuranceTPA = ({ hospital }: { hospital: any }) => {
 
   const handleNewClaim = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
     if (!linkedPatientId) {
+      setSubmitError('Select a patient first — pick them from the list, or create their record right here.');
       toast.error('Select a patient first — pick them from the list, or create their record right here.');
       return;
     }
     if (!claimForm.patient_name || !claimForm.insurance_provider || !claimForm.claim_amount) {
+      setSubmitError('Please fill in the patient name, insurance provider and claim amount.');
       toast.error('Please fill required fields');
       return;
     }
     setIsSubmitting(true);
     try {
-      const { error: err } = await (supabase.from('insurance_claims' as any) as any).insert({
-        institution_id: hospital.id,
-        created_by: user?.id,
-        patient_id: linkedPatientId,
-        patient_name: claimForm.patient_name,
-        insurance_provider: claimForm.insurance_provider,
-        policy_number: claimForm.policy_number,
-        claim_amount: Number(claimForm.claim_amount),
-        pre_auth_number: claimForm.pre_auth_number || null,
-        diagnosis_code: claimForm.diagnosis,
-        admission_date: claimForm.admission_date || null,
-        discharge_date: claimForm.discharge_date || null,
-        invoice_id: linkedInvoiceId,
-        status: 'draft',
-        created_at: new Date().toISOString(),
-      });
+      // Payload built by buildTpaClaimInsert — every key is a real
+      // insurance_claims column (the previous hand-written payload
+      // named phantom columns and PostgREST rejected every submission
+      // with PGRST204; no claim was ever created).
+      const { error: err } = await (supabase.from('insurance_claims' as any) as any).insert(
+        buildTpaClaimInsert({
+          form: claimForm,
+          institutionId: hospital.id,
+          createdBy: user?.id,
+          patientId: linkedPatientId,
+          invoiceId: linkedInvoiceId,
+        })
+      );
       if (err) throw err;
       toast.success(
         linkedInvoiceId ? 'Insurance claim created as draft and linked to the invoice' : 'Insurance claim created as draft'
@@ -231,7 +241,9 @@ export const InsuranceTPA = ({ hospital }: { hospital: any }) => {
       setClaimForm({ patient_name: '', insurance_provider: '', policy_number: '', claim_amount: '', pre_auth_number: '', diagnosis: '', admission_date: '', discharge_date: '' });
       refresh();
     } catch (e: any) {
-      toast.error(friendlyErrorMessage(e, 'Failed to create claim'));
+      const message = friendlyErrorMessage(e, 'Failed to create claim');
+      setSubmitError(message);
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -250,12 +262,16 @@ export const InsuranceTPA = ({ hospital }: { hospital: any }) => {
       // invoice balance stays truthful (settles in full when covered).
       // Idempotency: a claim settles its bill exactly once — moving between
       // settled states (approved → paid) must not decrement twice.
+      // The hospital-bill link is hospital_billing_id (invoice_id FKs to
+      // the separate billing_invoices table — round-3 fix); invoice_id
+      // remains a legacy fallback for older rows.
       const wasSettled = SETTLED.includes(prevStatus ?? row.status);
-      if ((status === 'paid' || status === 'approved') && !wasSettled && row.invoice_id && Number(row.approved_amount || 0) > 0) {
+      const linkedBillId = row.hospital_billing_id || row.invoice_id;
+      if ((status === 'paid' || status === 'approved') && !wasSettled && linkedBillId && Number(row.approved_amount || 0) > 0) {
         try {
           const { data: bill } = await (supabase.from('hospital_billing' as any) as any)
             .select('id, balance, total_amount, paid_amount')
-            .eq('id', row.invoice_id)
+            .eq('id', linkedBillId)
             .maybeSingle();
           if (bill) {
             const approved = Number(row.approved_amount);
@@ -267,7 +283,7 @@ export const InsuranceTPA = ({ hospital }: { hospital: any }) => {
                 paid_amount: Number(bill.paid_amount || 0) + approved,
                 payment_status: nextBalance <= 0 ? 'paid' : 'partial',
               })
-              .eq('id', row.invoice_id);
+              .eq('id', linkedBillId);
             toast.success(`Claim ${status} — K${approved.toLocaleString()} applied to the invoice`);
             refresh();
             return;
@@ -356,7 +372,7 @@ export const InsuranceTPA = ({ hospital }: { hospital: any }) => {
           <p className="text-xs text-muted-foreground">Rejected/Disputed</p>
         </CardContent></Card>
         <Card><CardContent className="pt-4 text-center">
-          <DollarSign className="h-5 w-5 mx-auto text-amber-500 mb-1" />
+          <Banknote className="h-5 w-5 mx-auto text-amber-500 mb-1" />
           <p className="text-2xl font-bold text-foreground">K{(receivable / 1000).toFixed(1)}k</p>
           <p className="text-xs text-muted-foreground">Receivable</p>
         </CardContent></Card>
@@ -431,7 +447,7 @@ export const InsuranceTPA = ({ hospital }: { hospital: any }) => {
             <p className="text-xs text-muted-foreground">
               {adjudicating?.patient_name} · {adjudicating?.insurance_provider} ·
               claimed K{Number(adjudicating?.claim_amount || 0).toLocaleString()}
-              {adjudicating?.invoice_id ? ' · linked invoice will be settled automatically' : ''}
+              {(adjudicating?.hospital_billing_id || adjudicating?.invoice_id) ? ' · linked invoice will be settled automatically' : ''}
             </p>
             <div>
               <Label htmlFor="adjudicated-amount">Approved / Paid Amount (K) *</Label>
@@ -454,7 +470,7 @@ export const InsuranceTPA = ({ hospital }: { hospital: any }) => {
       </Dialog>
 
       {/* New Insurance Claim Dialog */}
-      <Dialog open={showNewClaim} onOpenChange={setShowNewClaim}>
+      <Dialog open={showNewClaim} onOpenChange={(v) => { setShowNewClaim(v); if (v) setSubmitError(null); }}>
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader><DialogTitle>New Insurance Claim</DialogTitle></DialogHeader>
           {linkedInvoiceId && (
@@ -470,6 +486,11 @@ export const InsuranceTPA = ({ hospital }: { hospital: any }) => {
             </div>
           )}
           <form onSubmit={handleNewClaim} className="space-y-3 py-2">
+            {submitError && (
+              <div role="alert" className="rounded-lg border border-error-500/30 bg-error-500/10 px-3 py-2 text-sm font-medium text-error-700 dark:text-error-300">
+                {submitError}
+              </div>
+            )}
             <InstitutionPatientPicker
               institutionId={hospital?.id}
               value={selectedPatient}

@@ -41,6 +41,11 @@ const MAPPINGS: Array<{ pattern: RegExp; message: string }> = [
       "We couldn't reach the server. Check your internet connection and try again.",
   },
   {
+    pattern: /foreign key constraint|23503/i,
+    message:
+      "That couldn't be saved — it points at a record that couldn't be found. Refresh the page and try again.",
+  },
+  {
     pattern: /row-level security|permission denied|not authorized|42501/i,
     message:
       "You don't have permission to do that. If you believe you should, ask your administrator to check your access.",

@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Bed, Users, Activity, Building2, DollarSign, Clock, TrendingUp, AlertTriangle } from 'lucide-react';
+import { Bed, Users, Activity, Building2, Banknote, Clock, TrendingUp, AlertTriangle } from 'lucide-react';
 import { useCurrency } from '@/hooks/use-currency';
 import { MetricCard } from '@/components/shared/MetricCard';
 import { SimpleBarChart, DonutChart, TrendChart } from '@/components/charts';
@@ -123,7 +123,7 @@ export const HMSDashboard = ({ hospital, departments, beds, admissions, invoices
           title="Revenue"
           value={formatPrice(totalRevenue)}
           subtitle={`${formatPrice(pendingAmount)} pending`}
-          icon={DollarSign}
+          icon={Banknote}
         />
         <MetricCard
           title="Departments"

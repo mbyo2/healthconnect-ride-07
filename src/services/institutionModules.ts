@@ -242,6 +242,23 @@ export async function getEffectiveInstitutionModules(
 }
 
 /**
+ * The type input every surface must feed the resolver: the precise
+ * signup type_code when recorded, else the coarse `type` enum.
+ * Institutions created before type_code existed carry NULL there, and
+ * feeding NULL onward silently downgraded a hospital to the clinic
+ * charter (round-3 fix, 2026-12-02).
+ */
+export function resolveModuleTypeInput(
+  institution: { type_code?: string | null; type?: string | null } | null | undefined
+): string | null {
+  if (!institution) return null;
+  const code = (institution.type_code || "").trim();
+  if (code) return code;
+  const coarse = (institution.type || "").trim();
+  return coarse || null;
+}
+
+/**
  * Grant or revoke a module for an institution (admin / superadmin only —
  * enforced by RLS on institution_module_entitlements).
  */

@@ -20,12 +20,12 @@ import { QuickActions } from "@/components/institution/QuickActions";
 import { RecentActivityFeed } from "@/components/institution/RecentActivityFeed";
 import { useInstitutionContext } from "@/hooks/useInstitutionContext";
 import { getFacilityArchetype, getTabRelevance, atypicalTabExplanation } from "@/config/facilityProfiles";
-import { getEffectiveInstitutionModules, getModulePriceMap, formatModulePrice, type EffectiveModule, type ModulePrice } from "@/services/institutionModules";
-import { getInstitutionSubscriptionGate, type SubscriptionGateState } from "@/services/subscriptionStatus";
+import { formatModulePrice } from "@/services/institutionModules";
+import { useEffectiveInstitutionModules } from "@/hooks/useEffectiveInstitutionModules";
 import { SubscriptionExpiryBanner } from "@/components/subscription/SubscriptionExpiryBanner";
 import { useModuleAccess } from "@/hooks/useModuleAccess";
-import { getTabRule, type InstitutionTabKey } from "@/config/moduleTabMapping";
-import { Lock } from "lucide-react";
+import { getTabRule, isTabLockedOut, type InstitutionTabKey } from "@/config/moduleTabMapping";
+import { Lock, Loader2 } from "lucide-react";
 import { PatientInstitutionManager } from "@/components/institution/PatientInstitutionManager";
 import DuplicatePatients from "@/components/admin/DuplicatePatients";
 import { DoctorFractionManager } from "@/components/billing/DoctorFractions";
@@ -250,21 +250,24 @@ export const InstitutionDashboard = () => {
   // a dashboard of zeros indistinguishable from a new facility (audit F6).
   const [dataError, setDataError] = useState(false);
   const [fetchRetryCount, setFetchRetryCount] = useState(0);
-  // Precise facility identity + effective modules (DB-driven). The exact
-  // type chosen at signup (type_code) drives the archetype, the header
-  // label and the module set — not the coarse enum in `type`. The module
-  // set is the tier charter overlaid with per-institution admin entitlements
-  // (see institutionModules service): admins can grant/suspend modules per
-  // institution without a code change.
-  const [preciseTypeLabel, setPreciseTypeLabel] = useState<string | null>(null);
-  const [charter, setCharter] = useState<EffectiveModule[]>([]);
-  const [modulePrices, setModulePrices] = useState<Record<string, ModulePrice>>({});
-  // Subscription-expiry enforcement: effective status of the institution's
-  // subscription (admin user's row). Drives the renewal banner and, via
-  // getEffectiveInstitutionModules' subscriptionGate option, suspension of
-  // PAID add-on modules when a paid subscription has lapsed. Fail-open:
-  // no row / free / trial never blocks (see subscriptionStatus.ts).
-  const [subscriptionGate, setSubscriptionGate] = useState<SubscriptionGateState | null>(null);
+  // Precise facility identity + effective modules (DB-driven), resolved
+  // through the ONE shared hook (useEffectiveInstitutionModules) that
+  // Settings → Modules & Add-ons also uses, so the two surfaces can
+  // never disagree. The hook exposes `resolved`: until a resolution has
+  // actually completed, tabs must NOT present as "not enabled" — the
+  // round-3 defect was exactly that (empty module state rendered as a
+  // locked Revenue Cycle tab while resolution was still in flight).
+  // Subscription-expiry enforcement rides along in the same resolution:
+  // the gate suspends PAID add-on modules when a paid subscription has
+  // lapsed and drives the renewal banner below. Fail-open: no row /
+  // free / trial never blocks (see subscriptionStatus.ts).
+  const {
+    modules: charter,
+    prices: modulePrices,
+    gate: subscriptionGate,
+    label: preciseTypeLabel,
+    resolved: modulesResolved,
+  } = useEffectiveInstitutionModules(institution);
   // Real chart data (never static placeholders): weekly visit flow + visit-type mix.
   const [weeklyFlow, setWeeklyFlow] = useState<{ name: string; visits: number }[]>([]);
   const [visitMix, setVisitMix] = useState<{ name: string; value: number; color: string }[]>([]);
@@ -298,12 +301,14 @@ export const InstitutionDashboard = () => {
   // Module entitlement enforcement: tabs locked unless their charter module is live
   const { canAccess, lockedTabs } = useModuleAccess(charter);
 
-  // Redirect away from a locked tab (e.g. deep link to a revoked module)
+  // Redirect away from a locked tab (e.g. deep link to a revoked module).
+  // Only once modules have RESOLVED — before that, "not accessible" just
+  // means "not loaded yet" and must never bounce the user.
   useEffect(() => {
-    if (charter.length > 0 && activeTab !== "overview" && !canAccess(activeTab as InstitutionTabKey)) {
+    if (modulesResolved && activeTab !== "overview" && !canAccess(activeTab as InstitutionTabKey)) {
       setActiveTab("overview");
     }
-  }, [charter, activeTab]);
+  }, [modulesResolved, charter, activeTab]);
 
   useEffect(() => {
     if (!institution) { setDataLoading(false); return; }
@@ -424,35 +429,9 @@ export const InstitutionDashboard = () => {
     fetchDashboardData();
   }, [institution, fetchRetryCount]);
 
-  // Load the precise facility type + its effective modules from the DB.
-  // Effective = tier charter overlaid with this institution's admin-granted
-  // entitlements (modular HMS: platform admins toggle modules per facility).
-  useEffect(() => {
-    if (!institution) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const [gate, priceMap] = await Promise.all([
-          getInstitutionSubscriptionGate(supabase as any, institution.id).catch(() => null),
-          getModulePriceMap(supabase as any).catch(() => ({} as Record<string, ModulePrice>)),
-        ]);
-        const { label, modules } = await getEffectiveInstitutionModules(
-          supabase as any,
-          institution.id,
-          institution.type_code,
-          { subscriptionGate: gate, modulePrices: priceMap }
-        );
-        if (cancelled) return;
-        if (label) setPreciseTypeLabel(label);
-        setCharter(modules);
-        setModulePrices(priceMap);
-        setSubscriptionGate(gate);
-      } catch {
-        /* modules are progressive enhancement — dashboard works without them */
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [institution]);
+  // Effective modules are resolved by useEffectiveInstitutionModules
+  // (declared with the other dashboard state above) — the same hook
+  // Settings uses, so both surfaces read one resolution.
 
   if (instLoading || dataLoading) {
     return (
@@ -702,7 +681,29 @@ export const InstitutionDashboard = () => {
             const relevance = getTabRelevance(preciseType, tab.id);
             const atypicalNote = atypicalTabExplanation(preciseType, tab.id);
             const isAtypical = relevance === "atypical" && !isActive;
-            if (!accessible) {
+            if (!modulesResolved && !accessible) {
+              // Modules are still resolving — a neutral loading tab.
+              // This state must NEVER present as "not enabled for this
+              // facility": before resolution completes, inaccessibility
+              // only means "not loaded yet" (round-3 defect: the
+              // Revenue Cycle tab showed locked on slow loads while
+              // billing was live in the resolved set all along).
+              return (
+                <button
+                  key={tab.id}
+                  role="tab"
+                  aria-selected={false}
+                  aria-disabled={true}
+                  disabled
+                  title="Loading your facility's modules…"
+                  className="px-4 py-2.5 rounded-full text-xs font-medium flex items-center gap-2 whitespace-nowrap bg-card border border-border text-muted-foreground max-md:bg-transparent max-md:border-transparent"
+                >
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            }
+            if (isTabLockedOut(modulesResolved, accessible)) {
               // Locked tab — show greyed with lock icon, clicking shows why
               return (
                 <button

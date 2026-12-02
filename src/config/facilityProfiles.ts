@@ -431,6 +431,11 @@ const TYPE_TO_ARCHETYPE: Record<string, FacilityArchetype> = {
   district_hospital: 'general_hospital',
   first_level_hospital: 'general_hospital',
   level_1_hospital: 'general_hospital',
+  // The coarse healthcare_provider_type enum value itself: institutions
+  // whose precise type_code was never recorded (NULL) still carry
+  // type='hospital' and must resolve the hospital charter, not clinic
+  // (round-3 fix, 2026-12-02).
+  hospital: 'general_hospital',
 
   // Second-level (provincial / general) hospitals
   provincial_hospital: 'general_hospital',

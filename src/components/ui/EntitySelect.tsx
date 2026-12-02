@@ -70,18 +70,25 @@ export const EntitySelect = ({
   const [showCreate, setShowCreate] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Monotonic search sequence: on slow connections an earlier search
+  // can resolve AFTER a later one and overwrite its results (the
+  // insurer picker intermittently showed "no matches" for a term that
+  // does match). Only the newest search may publish results.
+  const searchSeqRef = useRef(0);
 
   useEffect(() => {
     if (!openList || disabled) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
+    const seq = ++searchSeqRef.current;
     debounceRef.current = setTimeout(async () => {
       setLoading(true);
       try {
-        setResults(await search(query));
+        const found = await search(query);
+        if (searchSeqRef.current === seq) setResults(found);
       } catch {
-        setResults([]);
+        if (searchSeqRef.current === seq) setResults([]);
       } finally {
-        setLoading(false);
+        if (searchSeqRef.current === seq) setLoading(false);
       }
     }, 200);
     return () => {

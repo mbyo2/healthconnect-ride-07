@@ -19,7 +19,8 @@ import { SpecialtySelector } from "@/components/healthcare/SpecialtySelector";
 import { useInstitutionSpecialties, saveInstitutionSpecialties } from "@/hooks/useClinicSpecialties";
 import LocalisationTaxCard from "@/components/settings/LocalisationTaxCard";
 import TaxTemplatesCard from "@/components/settings/TaxTemplatesCard";
-import { getEffectiveInstitutionModules, getModulePriceMap, formatModulePrice, type EffectiveModule, type ModulePrice } from "@/services/institutionModules";
+import { formatModulePrice } from "@/services/institutionModules";
+import { useEffectiveInstitutionModules } from "@/hooks/useEffectiveInstitutionModules";
 import { friendlyErrorMessage } from "@/utils/friendly-error";
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -95,27 +96,15 @@ const InstitutionSettings = () => {
   const [selectedSpecialtyIds, setSelectedSpecialtyIds] = useState<string[]>([]);
   const [primarySpecialtyId, setPrimarySpecialtyId] = useState<string | undefined>(undefined);
   const { data: existingSpecialties } = useInstitutionSpecialties(institution?.id);
-  // Effective modules for this facility (tier charter + admin entitlements)
-  const [effModules, setEffModules] = useState<EffectiveModule[]>([]);
-  const [modulePrices, setModulePrices] = useState<Record<string, ModulePrice>>({});
-  const [modulesError, setModulesError] = useState(false);
-  useEffect(() => {
-    if (!institution?.id) return;
-    let cancelled = false;
-    setModulesError(false);
-    (async () => {
-      try {
-        const [{ modules }, priceMap] = await Promise.all([
-          getEffectiveInstitutionModules(supabase as any, institution.id, institution.type_code),
-          getModulePriceMap(supabase as any).catch(() => ({} as Record<string, ModulePrice>)),
-        ]);
-        if (!cancelled) { setEffModules(modules); setModulePrices(priceMap); }
-      } catch {
-        if (!cancelled) { setModulesError(true); }
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [institution?.id, institution?.type_code]);
+  // Effective modules for this facility — resolved through the ONE
+  // shared hook the Institution Dashboard tab gate also uses
+  // (useEffectiveInstitutionModules), so Settings and the dashboard
+  // can never disagree about whether a module (e.g. Billing) is on.
+  const {
+    modules: effModules,
+    prices: modulePrices,
+    resolved: modulesResolved,
+  } = useEffectiveInstitutionModules(institution);
 
   useEffect(() => {
     if (existingSpecialties) {
@@ -661,8 +650,8 @@ const InstitutionSettings = () => {
               ambulance dispatch? Contact the Doc'O Clock platform team and we switch it on for you.
             </p>
             {effModules.length === 0 ? (
-              modulesError ? (
-                <p className="text-sm text-muted-foreground">Modules unavailable. Please refresh the page to try again.</p>
+              modulesResolved ? (
+                <p className="text-sm text-muted-foreground">No modules found for this facility yet.</p>
               ) : (
                 <p className="text-sm text-muted-foreground">Loading modules…</p>
               )

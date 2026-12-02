@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
 import { 
   FileText, Send, Clock, CheckCircle, XCircle, AlertTriangle, 
-  Plus, Loader2, RefreshCw, DollarSign, Building2, User
+  Plus, Loader2, RefreshCw, Banknote, Building2, User
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
@@ -420,7 +420,7 @@ export const InsuranceClaimWorkflow: React.FC = () => {
         </Card>
         <Card className="border-primary/20 bg-primary/5">
           <CardContent className="p-4 text-center">
-            <DollarSign className="h-5 w-5 text-primary mx-auto mb-1" />
+            <Banknote className="h-5 w-5 text-primary mx-auto mb-1" />
             <p className="text-2xl font-bold text-primary">K{totalApproved.toLocaleString()}</p>
             <p className="text-xs text-muted-foreground">Approved Amount</p>
           </CardContent>

@@ -248,6 +248,18 @@ export function isTabAccessible(
 }
 
 /**
+ * Whether a tab may be PRESENTED as locked ("not enabled for this
+ * facility"). Only a completed module resolution can lock a tab out:
+ * while resolution is pending, inaccessibility means "not loaded yet"
+ * and the tab must render a neutral loading state instead (round-3
+ * fix, 2026-12-02 — the Revenue Cycle tab rendered locked from the
+ * initial empty module state on slow loads).
+ */
+export function isTabLockedOut(resolved: boolean, accessible: boolean): boolean {
+  return resolved && !accessible;
+}
+
+/**
  * Which required modules are missing (all not-live) for a tab.
  * Useful for "request this module" UX.
  */

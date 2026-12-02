@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { DollarSign, FileText, CreditCard, BarChart3, Receipt, Shield, Loader2, Plus, Trash2, Printer, Globe } from "lucide-react";
+import { Banknote, FileText, CreditCard, BarChart3, Receipt, Shield, Loader2, Plus, Trash2, Printer, Globe } from "lucide-react";
 import { useBillingModule, BillingInvoice } from "@/hooks/useBillingModule";
 import { format } from "date-fns";
 import { InsuranceClaimWorkflow } from "@/components/billing/InsuranceClaimWorkflow";
@@ -495,7 +495,7 @@ export const BillingStaffWorkflow = () => {
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="p-4 rounded-xl bg-card border border-border text-center">
-          <DollarSign className="h-5 w-5 text-success-500 mx-auto mb-1" />
+          <Banknote className="h-5 w-5 text-success-500 mx-auto mb-1" />
           <p className="text-2xl font-bold text-foreground tabular-nums">K{todayCollections.toLocaleString()}</p>
           <p className="text-xs font-bold text-muted-foreground">Today's Total Collections</p>
         </div>
