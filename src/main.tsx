@@ -13,9 +13,14 @@ import { ErrorBoundary } from './components/ui/error-boundary';
 import { safeLocalClear, safeSessionClear } from './utils/storage';
 import { registerServiceWorker } from './utils/service-worker';
 import { applyLegacyFixes } from './utils/legacy-compat';
+import { initializeMobileFeatures } from './utils/mobile/mobile-config';
 
 // Apply fixes for older Android/WebView compatibility
 applyLegacyFixes();
+
+// Native shell bootstrap (Capacitor): splash, status bar, deep links.
+// No-op on the web — initializeMobileFeatures returns early off-native.
+initializeMobileFeatures();
 
 // Extend Window interface to include our custom properties
 declare global {

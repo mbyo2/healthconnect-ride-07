@@ -66,6 +66,30 @@ export const initializeMobileFeatures = async () => {
     } catch (statusBarError) {
       console.warn('Status bar plugin not available:', statusBarError);
     }
+
+    // Deep links: route https://doc0clock.online links (Android App Links /
+    // iOS Universal Links) and dococlockzm:// OAuth returns into the SPA
+    // instead of leaving the WebView on its previous screen.
+    try {
+      const { App } = await import('@capacitor/app');
+      await App.addListener('appUrlOpen', ({ url }) => {
+        try {
+          const parsed = new URL(url);
+          const isWebLink = parsed.protocol === 'https:' &&
+            (parsed.hostname === 'doc0clock.online' || parsed.hostname === 'www.doc0clock.online');
+          const isSchemeLink = parsed.protocol === 'dococlockzm:';
+          if (isWebLink || isSchemeLink) {
+            const target = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+            window.history.pushState({}, '', target);
+            window.dispatchEvent(new PopStateEvent('popstate'));
+          }
+        } catch {
+          // Ignore malformed deep-link URLs
+        }
+      });
+    } catch (appError) {
+      console.warn('App plugin not available:', appError);
+    }
   } catch (error) {
     console.error('Error initializing mobile features:', error);
   }

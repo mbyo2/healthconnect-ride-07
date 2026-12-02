@@ -34,6 +34,20 @@
                 <data android:scheme="dococlockzm" />
             </intent-filter>
 
+            <!-- Android App Links: verified https links to the live site
+                 open in the app. Verification requires
+                 https://doc0clock.online/.well-known/assetlinks.json
+                 carrying the SHA-256 fingerprint of the release signing
+                 key — added at store-submission time (the fingerprint
+                 depends on the upload key the CEO creates). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="doc0clock.online" />
+                <data android:scheme="https" android:host="www.doc0clock.online" />
+            </intent-filter>
+
         </activity>
 
         <provider
