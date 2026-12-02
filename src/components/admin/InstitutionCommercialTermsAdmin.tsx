@@ -9,7 +9,7 @@
 // database (RLS); every change is audit-logged server-side.
 import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Loader2, Save, Trash2, HandCoins } from "lucide-react";
+import { Building2, Loader2, Save, Trash2, HandCoins, Award } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { friendlyErrorMessage } from "@/utils/friendly-error";
@@ -22,6 +22,12 @@ import {
   clearCommercialTermsOverride,
   type CommercialTermsOverride,
 } from "@/services/institutionCommercialTerms";
+import {
+  listFoundingFacilities,
+  markFoundingFacility,
+  unmarkFoundingFacility,
+} from "@/services/foundingFacilities";
+import { FOUNDING_CAP } from "@/lib/founding";
 
 type FormState = {
   tierRate: string;
@@ -155,6 +161,52 @@ export const InstitutionCommercialTermsAdmin = () => {
       toast.error(friendlyErrorMessage(e, "We couldn't clear those overrides. Please try again.")),
   });
 
+  // ── Founding 10 — public wall ──────────────────────────────────────
+  // Recording a signing here is the ONLY thing that moves the public
+  // counter. It also sets the founding-cohort flag above in the same
+  // transaction (mark_founding_facility), so the two never drift.
+  const [foundingName, setFoundingName] = useState("");
+  const [foundingConsent, setFoundingConsent] = useState(false);
+
+  const { data: foundingRows } = useQuery({
+    queryKey: ["founding-facilities"],
+    queryFn: listFoundingFacilities,
+  });
+  const foundingRow = (foundingRows || []).find((r) => r.institution_id === selectedId);
+  const selectedInstitution = (institutions || []).find((i: any) => i.id === selectedId);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    setFoundingName(foundingRow?.display_name || selectedInstitution?.name || "");
+    setFoundingConsent(foundingRow?.public_consent ?? false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, foundingRow?.institution_id, foundingRow?.display_name, foundingRow?.public_consent]);
+
+  const invalidateFounding = () => {
+    queryClient.invalidateQueries({ queryKey: ["founding-facilities"] });
+    invalidate();
+  };
+
+  const markFoundingMutation = useMutation({
+    mutationFn: () => markFoundingFacility(selectedId, foundingName.trim(), foundingConsent),
+    onSuccess: () => {
+      toast.success("Recorded as a signed Founding Facility — the public counter has moved.");
+      invalidateFounding();
+    },
+    onError: (e: any) =>
+      toast.error(friendlyErrorMessage(e, "We couldn't record that signing. Please try again.")),
+  });
+
+  const unmarkFoundingMutation = useMutation({
+    mutationFn: () => unmarkFoundingFacility(selectedId),
+    onSuccess: () => {
+      toast.success("Founding record removed — the public counter has been corrected.");
+      invalidateFounding();
+    },
+    onError: (e: any) =>
+      toast.error(friendlyErrorMessage(e, "We couldn't remove that founding record. Please try again.")),
+  });
+
   const d = PLATFORM_COMMERCIAL_DEFAULTS;
   const busy = saveMutation.isPending || clearMutation.isPending;
 
@@ -286,6 +338,73 @@ export const InstitutionCommercialTermsAdmin = () => {
                   Clear all overrides
                 </button>
               )}
+            </div>
+
+            <div className="rounded-xl border border-[#FFC439]/60 bg-[#FFC439]/5 p-3 space-y-3">
+              <h3 className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                <Award className="h-3.5 w-3.5" /> Founding 10 — public wall
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                {(foundingRows || []).length} of {FOUNDING_CAP} founding places recorded.
+                Record a signing ONLY after the commercial agreement is signed — this is
+                what moves the public counter at doc0clock.online/founding. The facility's
+                name appears on the wall only with its written consent. Recording also
+                sets the founding-cohort flag above.
+              </p>
+              {foundingRow ? (
+                <p className="text-sm font-semibold">
+                  This institution is Founding Facility #{foundingRow.sequence}
+                  <span className="font-normal text-muted-foreground">
+                    {" "}— signed {new Date(foundingRow.signed_at).toLocaleDateString()},
+                    named publicly: {foundingRow.public_consent ? "yes" : "no"}.
+                  </span>
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">This institution has no founding record.</p>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls} htmlFor="ct-founding-name">Public display name (exactly as agreed)</label>
+                  <input
+                    id="ct-founding-name"
+                    className={inputCls}
+                    value={foundingName}
+                    onChange={(e) => setFoundingName(e.target.value)}
+                    placeholder="e.g. MaryBegg Health Services"
+                  />
+                </div>
+                <div className="flex items-end pb-1">
+                  <label className="flex items-center gap-2 text-sm cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-[#003087]"
+                      checked={foundingConsent}
+                      onChange={(e) => setFoundingConsent(e.target.checked)}
+                    />
+                    The facility has consented to be named publicly
+                  </label>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => markFoundingMutation.mutate()}
+                  disabled={markFoundingMutation.isPending || !foundingName.trim()}
+                  className="flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-full bg-[#FFC439] text-[#001435] hover:brightness-95 disabled:opacity-50 transition"
+                >
+                  {markFoundingMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Award className="h-3.5 w-3.5" />}
+                  {foundingRow ? "Update founding record" : "Record as signed Founding Facility"}
+                </button>
+                {foundingRow && (
+                  <button
+                    onClick={() => unmarkFoundingMutation.mutate()}
+                    disabled={unmarkFoundingMutation.isPending}
+                    className="flex items-center gap-1.5 text-xs font-medium px-4 py-2 rounded-full border border-border text-muted-foreground hover:bg-muted disabled:opacity-50 transition"
+                  >
+                    {unmarkFoundingMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                    Remove founding record
+                  </button>
+                )}
+              </div>
             </div>
           </>
         )}

@@ -58,6 +58,7 @@ import { UnifiedPatientHub } from "@/components/patient/UnifiedPatientHub";
 import AdvancedRevenueCycle from "@/components/rcm/AdvancedRevenueCycle";
 import { NhimaClaimsPanel } from "@/components/billing/NhimaClaimsPanel";
 import { CorporateAccountsPanel } from "@/components/billing/CorporateAccountsPanel";
+import { fetchInstitutionFounding, type InstitutionFounding } from "@/services/foundingFacilities";
 import MultiCenterAuditSuite from "@/components/governance/MultiCenterAuditSuite";
 
 // Per-archetype action configs — keyed by facility ARCHETYPE (see
@@ -243,6 +244,23 @@ export const InstitutionDashboard = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { institution, loading: instLoading, isAdmin, affiliations, switchInstitution } = useInstitutionContext();
+  // Founding 10 badge: the institution's own founding row, read through
+  // the institution-scoped RPC (never the table directly). Null = not a
+  // Founding Facility (or not permitted to see it) — no badge renders.
+  const [founding, setFounding] = useState<InstitutionFounding | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (!institution?.id) {
+      setFounding(null);
+      return;
+    }
+    fetchInstitutionFounding(institution.id).then((row) => {
+      if (live) setFounding(row);
+    });
+    return () => {
+      live = false;
+    };
+  }, [institution?.id]);
   const [counts, setCounts] = useState({ personnel: 0, appointments: 0, patients: 0, todayAppointments: 0, revenue: 0 });
   const [activities, setActivities] = useState<any[]>([]);
   const [chartData, setChartData] = useState<any[]>([]);
@@ -602,6 +620,11 @@ export const InstitutionDashboard = () => {
             <StatusBadge tone={institution.is_verified ? "positive" : "warning"}>
               {institution.is_verified ? "Verified" : "Pending"}
             </StatusBadge>
+            {founding && (
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-transparent bg-gold px-2.5 py-0.5 text-xs font-semibold text-gold-ink">
+                Founding Facility #{founding.sequence}
+              </span>
+            )}
             {isAdmin && (
               <StatusBadge tone="info">
                 Super Admin

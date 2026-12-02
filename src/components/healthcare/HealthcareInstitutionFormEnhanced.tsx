@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +22,7 @@ import { REGULATORY_REQUIREMENTS, getCountryRequirements, validateDocumentUpload
 import { INSTITUTION_TYPE_OPTIONS, type InstitutionTypeOption } from "@/config/facilityProfiles";
 import { friendlyErrorMessage } from "@/utils/friendly-error";
 import { upsertInstitutionFinance } from "@/lib/institutionFinance";
+import { readApplicationSource } from "@/lib/founding";
 
 type HealthcareInstitution = Database['public']['Tables']['healthcare_institutions']['Insert'];
 
@@ -61,6 +62,11 @@ const COMMON_LANGUAGES = [
 
 export const HealthcareInstitutionFormEnhanced = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // Founding 10 claim tag: set only from the claim link's ?source=founding10
+  // (allowlisted in readApplicationSource). Survives the login redirect
+  // because currentReturnTo() preserves the query string.
+  const applicationSource = readApplicationSource(searchParams);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [currentTab, setCurrentTab] = useState("basic");
   
@@ -321,6 +327,35 @@ export const HealthcareInstitutionFormEnhanced = () => {
           bank_account_name: formData.bank_account_name || null,
           swift_code: formData.swift_code || null,
         });
+      }
+
+      // Founding 10 claim tag: the application row is created by the
+      // on_institution_created_application trigger; tag it with the claim
+      // source so admins can see the application came through the Founding
+      // 10 link. Best-effort — a tagging failure never blocks registration.
+      // (Interest only: the Founding counter counts signed facilities,
+      // never applications.)
+      if (institutionData && applicationSource) {
+        try {
+          const { data: appRow } = await supabase
+            .from("institution_applications" as any)
+            .select("id")
+            .eq("applicant_id", user.id)
+            .eq("institution_name", formData.name)
+            .eq("status", "pending")
+            .is("source", null)
+            .order("submitted_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if ((appRow as any)?.id) {
+            await supabase
+              .from("institution_applications" as any)
+              .update({ source: applicationSource } as any)
+              .eq("id", (appRow as any).id);
+          }
+        } catch (tagError) {
+          console.error("Error tagging application source:", tagError);
+        }
       }
 
       // Provision the HMS workspace immediately (departments per facility

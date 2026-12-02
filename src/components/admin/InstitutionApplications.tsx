@@ -20,6 +20,8 @@ interface InstitutionApplication {
   institution_name: string;
   institution_type: string;
   status: string;
+  /** Claim-flow tag — 'founding10' when the application came via the Founding 10 link. */
+  source?: string | null;
   submitted_at: string;
   reviewer_notes: string | null;
   institution?: InstitutionDetail | null;
@@ -336,7 +338,12 @@ export const InstitutionApplications = () => {
             <tbody className="divide-y divide-border">
               {apps.map(a => (
                 <tr key={a.id} className="hover:bg-muted transition-colors">
-                  <td className="py-3 px-4 font-semibold text-foreground">{a.institution_name}</td>
+                  <td className="py-3 px-4 font-semibold text-foreground">
+                    {a.institution_name}
+                    {a.source === "founding10" && (
+                      <Badge className="ml-2 bg-[#FFC439] text-[#001435] border-0 text-xs align-middle">Founding 10</Badge>
+                    )}
+                  </td>
                   <td className="py-3 px-3 text-muted-foreground capitalize">{a.institution_type}</td>
                   <td className="py-3 px-3">
                     <div className="font-bold">{a.applicant?.first_name} {a.applicant?.last_name}</div>

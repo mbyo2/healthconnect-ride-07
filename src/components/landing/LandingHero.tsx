@@ -1,9 +1,11 @@
 // @ts-nocheck -- pre-existing loose Supabase typings; tracked for cleanup
 import { useNavigate } from "react-router-dom";
-import { Search } from "lucide-react";
-import { FormEvent, useState } from "react";
+import { Building2, Search } from "lucide-react";
+import { FormEvent, useEffect, useState } from "react";
 
 import { usePlatformStats, formatStat } from "@/hooks/usePlatformStats";
+import { fetchFoundingWall } from "@/services/foundingFacilities";
+import { foundingCounterText, type FoundingWallData } from "@/lib/founding";
 import { unsplash, unsplashSrcSet } from "./landingPhotos";
 import { LandingImg } from "./LandingImg";
 
@@ -21,6 +23,17 @@ export const LandingHero = () => {
   const navigate = useNavigate();
   const stats = usePlatformStats();
   const [query, setQuery] = useState("");
+  const [foundingWall, setFoundingWall] = useState<FoundingWallData | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    fetchFoundingWall().then((data) => {
+      if (live) setFoundingWall(data);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const onSearch = (e: FormEvent) => {
     e.preventDefault();
@@ -117,6 +130,24 @@ export const LandingHero = () => {
             See transparent pricing
           </button>
         </p>
+
+        {/* Founding 10 — live counter chip. Renders only when the wall RPC
+            answers, so the landing never shows a guessed number. */}
+        {foundingWall && (
+          <p
+            className="mt-3 opacity-0 animate-hero-rise"
+            style={{ animationDelay: "0.34s" }}
+          >
+            <button
+              type="button"
+              onClick={() => navigate("/founding")}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-pill border border-gold bg-gold/10 px-4 py-2 text-xs font-semibold text-midnight transition-colors hover:bg-gold/20"
+            >
+              <Building2 className="h-3.5 w-3.5 text-primary-500" aria-hidden />
+              Founding 10: {foundingCounterText(foundingWall.claimed, foundingWall.cap)} — for facilities
+            </button>
+          </p>
+        )}
       </div>
 
       <div

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,6 +20,7 @@ import { provisionInstitutionWorkspace } from "@/services/institutionProvisionin
 import { authRedirectUrl, currentReturnTo } from "@/utils/pendingAction";
 import { friendlyErrorMessage } from "@/utils/friendly-error";
 import { splitInstitutionFinance, upsertInstitutionFinance } from "@/lib/institutionFinance";
+import { readApplicationSource } from "@/lib/founding";
 
 // Draft key — a half-filled institution application survives reloads and
 // the login redirect, so nobody retypes 40 fields after signing in.
@@ -47,6 +48,9 @@ const TYPE_GROUP_LABELS: Record<InstitutionTypeOption['kind'], string> = {
 
 export const HealthcareInstitutionForm = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // Founding 10 claim tag: allowlisted ?source=founding10 only.
+  const applicationSource = readApplicationSource(searchParams);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     // Basic Information
@@ -325,7 +329,8 @@ export const HealthcareInstitutionForm = () => {
         applicant_id: user.id,
         institution_name: formData.name,
         institution_type: formData.type,
-        status: 'pending'
+        status: 'pending',
+        ...(applicationSource ? { source: applicationSource } : {})
       };
 
       const { error: appError } = await supabase

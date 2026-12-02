@@ -3,7 +3,7 @@ import { useState } from "react";
 import {
   Pill, ShieldCheck, HeartPulse,
   CheckCircle, ArrowRight, ChevronRight, Stethoscope,
-  Building2, Activity, CheckCircle2
+  Building2, Activity, CheckCircle2, Award
 } from "lucide-react";
 import { LANDING_PHOTOS, unsplash, unsplashSrcSet } from "./landingPhotos";
 import { usePlatformStats, formatStat } from "@/hooks/usePlatformStats";
@@ -412,6 +412,18 @@ export const ForProviders = () => {
                 View Plans
               </button>
             </div>
+            <button
+              onClick={() => navigate("/founding")}
+              className="flex w-full items-start gap-4 p-4 rounded-card bg-white dark:bg-slate-900 border border-gold text-left transition-colors hover:bg-gold/10"
+            >
+              <Award className="h-5 w-5 text-primary-500 mt-0.5 shrink-0" />
+              <span>
+                <span className="block font-medium text-base text-midnight">The Founding 10 — for facilities</span>
+                <span className="block text-xs text-graphite-500 dark:text-slate-400 mt-0.5 tracking-wide">
+                  10 founding places for Zambian clinics and hospitals: founding terms in writing and a permanent place on the public Founding Wall.
+                </span>
+              </span>
+            </button>
           </div>
 
           <div className="rounded-card border border-canvas-silk bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-card space-y-5">

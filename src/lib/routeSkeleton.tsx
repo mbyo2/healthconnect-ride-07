@@ -113,6 +113,7 @@ export const ROUTE_SKELETON_KINDS: Record<string, RouteSkeletonKind> = {
   "/provider/:id": "provider-profile",
   "/emergency": "kiosk",
   "/pricing": "article",
+  "/founding": "article",
   "/queue-display": "display",
   "/kiosk": "kiosk",
   "/booking-confirmed": "auth",
