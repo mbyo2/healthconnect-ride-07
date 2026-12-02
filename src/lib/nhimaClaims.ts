@@ -121,7 +121,33 @@ export interface NhimaExportClaim {
   policy_number: string;
   service_date?: string | null;
   diagnosis_codes?: string[] | null;
+  /** Diagnosis exactly as recorded at the visit (free text, never a code). */
+  diagnosis_text?: string | null;
+  /** Provenance of diagnosis_text: admission | problem list | admission + problem list | staff entry. */
+  diagnosis_source?: string | null;
   status: string;
+}
+
+/**
+ * Human label for where a claim's recorded diagnosis came from. The
+ * diagnosis on a claim is free text pulled from the visit record
+ * (migration 20261203_nhima_diagnosis_autopull.sql) — the live schema
+ * stores no ICD-10 coded diagnoses anywhere, so nothing here ever
+ * presents the text as a code.
+ */
+export function diagnosisSourceLabel(source?: string | null): string {
+  switch (source) {
+    case "admission":
+      return "From the admission record";
+    case "problem list":
+      return "From the patient's problem list";
+    case "admission + problem list":
+      return "From the admission record and problem list";
+    case "staff entry":
+      return "Entered by the billing team";
+    default:
+      return "From the visit record";
+  }
 }
 
 const csvCell = (value: string | number | null | undefined): string => {
@@ -156,6 +182,7 @@ export function buildNhimaExportCsv(
     "Quantity",
     "Unit Price (ZMW)",
     "Amount Claimed (ZMW)",
+    "Diagnosis (as recorded at the visit)",
   ];
   const diagnosis = (claim.diagnosis_codes ?? []).join(" ");
   const rows = lines.map((line) =>
@@ -173,6 +200,7 @@ export function buildNhimaExportCsv(
       line.quantity,
       round2(line.unit_price).toFixed(2),
       round2(line.claimed_amount).toFixed(2),
+      claim.diagnosis_text ?? "",
     ]
       .map(csvCell)
       .join(","),
@@ -192,6 +220,7 @@ export function buildNhimaExportCsv(
     "",
     "",
     total.toFixed(2),
+    "",
   ]
     .map(csvCell)
     .join(",");

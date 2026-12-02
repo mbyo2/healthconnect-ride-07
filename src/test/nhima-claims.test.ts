@@ -7,11 +7,13 @@ import {
   claimOutstanding,
   allowedTransitions,
   buildNhimaExportCsv,
+  diagnosisSourceLabel,
   formatKwacha,
 } from "@/lib/nhimaClaims";
 
 const readSrc = (p: string) => readFileSync(resolve(__dirname, "../../", p), "utf8");
 const MIGRATION = "supabase/migrations/20261202_nhima_claims_path.sql";
+const AUTOPULL_MIGRATION = "supabase/migrations/20261203_nhima_diagnosis_autopull.sql";
 
 describe("NHIMA claims · allocation reconciles exactly to the insurer split", () => {
   it("splits evenly divisible amounts pro-rata", () => {
@@ -106,6 +108,87 @@ describe("NHIMA claims · export file", () => {
   it("formats kwacha for the inbox cards", () => {
     expect(formatKwacha(1234.5)).toBe("K1,234.50");
     expect(formatKwacha(0)).toBe("K0.00");
+  });
+});
+
+describe("NHIMA claims · diagnosis auto-pull (recorded text, never invented codes)", () => {
+  const claim = {
+    claim_number: "CLM-20261203-DEF456",
+    patient_name: "John Banda",
+    member_number: "NHM-2002",
+    policy_number: "NHM-2002",
+    service_date: "2026-12-02",
+    diagnosis_codes: ["J06.9"],
+    status: "draft",
+  };
+  const lines = [
+    { service_code: "CONSULT", description: "General Consultation", quantity: 1, unit_price: 150, claimed_amount: 150, diagnosis_code: "J06.9" },
+  ];
+
+  it("labels where the recorded diagnosis came from", () => {
+    expect(diagnosisSourceLabel("admission")).toBe("From the admission record");
+    expect(diagnosisSourceLabel("problem list")).toBe("From the patient's problem list");
+    expect(diagnosisSourceLabel("admission + problem list")).toBe(
+      "From the admission record and problem list",
+    );
+    expect(diagnosisSourceLabel("staff entry")).toBe("Entered by the billing team");
+    expect(diagnosisSourceLabel(null)).toBe("From the visit record");
+    expect(diagnosisSourceLabel(undefined)).toBe("From the visit record");
+  });
+
+  it("carries the recorded diagnosis text into the export file, apart from the ICD-10 column", () => {
+    const csv = buildNhimaExportCsv(
+      { ...claim, diagnosis_text: "Community-acquired pneumonia", diagnosis_source: "admission" },
+      lines,
+      { name: "QA Hospital", facilityCode: "LIC-1" },
+    );
+    const rows = csv.split("\n");
+    expect(rows[0]).toContain("Diagnosis (as recorded at the visit)");
+    expect(rows[1]).toContain("Community-acquired pneumonia");
+    // The coded column still carries only the code.
+    expect(rows[1]).toContain("J06.9");
+  });
+
+  it("leaves the recorded-diagnosis cell empty when nothing was recorded", () => {
+    const csv = buildNhimaExportCsv(claim, lines, { name: "QA Hospital", facilityCode: null });
+    const rows = csv.split("\n");
+    expect(rows[1].endsWith(",")).toBe(true);
+  });
+});
+
+describe("NHIMA claims · diagnosis auto-pull migration guards", () => {
+  const sql = readSrc(AUTOPULL_MIGRATION);
+
+  it("pulls free text from the admission linked to the bill and the active problem list", () => {
+    expect(sql).toContain("hospital_admissions");
+    expect(sql).toContain("v_bill.admission_id");
+    expect(sql).toContain("patient_conditions");
+    expect(sql).toContain("'active', 'chronic'");
+    expect(sql).toContain("diagnosis_text");
+    expect(sql).toContain("diagnosis_source");
+  });
+
+  it("never overwrites a diagnosis the billing team already put on the claim", () => {
+    expect(sql).toContain("v_claim.diagnosis_text IS NULL");
+  });
+
+  it("does not fabricate ICD-10 codes from free text", () => {
+    expect(sql).toContain("NOT invent ICD-10 codes");
+    // No text-to-code mapping machinery of any kind.
+    expect(sql).not.toMatch(/icd10_lookup|diagnosis_code_map|code_for_diagnosis/i);
+  });
+
+  it("keeps the pull helper internal and ships the staff override as a guarded RPC", () => {
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.claim_diagnosis_from_record(uuid) FROM authenticated");
+    expect(sql).toContain("FUNCTION public.set_claim_diagnosis_text");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.set_claim_diagnosis_text(uuid, text) TO authenticated");
+    expect(sql).not.toMatch(/GRANT[^;]*TO public/i);
+  });
+
+  it("is additive — it replaces prepare with the same signature and never edits the 20261202 file contract", () => {
+    expect(sql).toContain("CREATE OR REPLACE FUNCTION public.prepare_insurance_claim");
+    expect(sql).toContain("p_claim_id uuid DEFAULT NULL");
+    expect(sql).toContain("claim_diagnosis_from_record(v_bill.id)");
   });
 });
 

@@ -40,6 +40,7 @@ import {
   allowedTransitions,
   buildNhimaExportCsv,
   claimOutstanding,
+  diagnosisSourceLabel,
   formatKwacha,
   CLAIM_STATUS_LABELS,
   type ClaimStatus,
@@ -72,6 +73,8 @@ interface NhimaClaim {
   approved_amount: number | null;
   paid_amount: number | null;
   diagnosis_codes: string[] | null;
+  diagnosis_text: string | null;
+  diagnosis_source: string | null;
   service_date: string | null;
   submitted_at: string | null;
   acknowledged_at: string | null;
@@ -150,6 +153,7 @@ export const NhimaClaimsPanel: React.FC = () => {
   const [events, setEvents] = useState<ClaimEvent[]>([]);
   const [diagInput, setDiagInput] = useState("");
   const [diagCodes, setDiagCodes] = useState<string[]>([]);
+  const [diagText, setDiagText] = useState("");
   const [rejectReason, setRejectReason] = useState("");
   const [remit, setRemit] = useState({
     amount: "",
@@ -231,6 +235,7 @@ export const NhimaClaimsPanel: React.FC = () => {
     setRemittances((remitRes.data as Remittance[]) || []);
     setEvents((eventsRes.data as ClaimEvent[]) || []);
     setDiagCodes(claim.diagnosis_codes || []);
+    setDiagText(claim.diagnosis_text || "");
     setRejectReason("");
     setRemit({
       amount: "",
@@ -293,6 +298,24 @@ export const NhimaClaimsPanel: React.FC = () => {
       await refreshSelected(selected.id);
     } catch (err) {
       toast.error(friendlyErrorMessage(err, "Diagnosis codes could not be saved."));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleSaveDiagnosisText = async () => {
+    if (!selected) return;
+    setBusy("diagtext");
+    try {
+      const { error } = await (supabase as any).rpc("set_claim_diagnosis_text", {
+        p_claim_id: selected.id,
+        p_text: diagText,
+      });
+      if (error) throw error;
+      toast.success("Recorded diagnosis saved.");
+      await refreshSelected(selected.id);
+    } catch (err) {
+      toast.error(friendlyErrorMessage(err, "The recorded diagnosis could not be saved."));
     } finally {
       setBusy(null);
     }
@@ -635,13 +658,58 @@ export const NhimaClaimsPanel: React.FC = () => {
                 </p>
               </div>
 
+              {/* Recorded diagnosis — auto-pulled from the visit record.
+                  Free text, NOT a code: it supports the code entry below. */}
+              <div>
+                <Label className="text-xs font-bold">Diagnosis from the visit record</Label>
+                {selected.diagnosis_text ? (
+                  <p className="text-[11px] text-muted-foreground mb-2">
+                    {diagnosisSourceLabel(selected.diagnosis_source)}. This is the diagnosis
+                    exactly as the clinician recorded it — it is not an ICD-10 code. Use it to
+                    choose the right codes below.
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-muted-foreground mb-2">
+                    No diagnosis was recorded for this visit, so nothing could be pulled in.
+                    You can type what the clinician recorded here, and add the codes below.
+                  </p>
+                )}
+                {selected.status === "draft" || selected.status === "submitted" ? (
+                  <div className="flex gap-2 items-start">
+                    <Textarea
+                      value={diagText}
+                      onChange={(e) => setDiagText(e.target.value)}
+                      placeholder="Diagnosis as recorded at the visit"
+                      className="text-xs"
+                      rows={2}
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy === "diagtext"}
+                      onClick={handleSaveDiagnosisText}
+                    >
+                      {busy === "diagtext" ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        "Save"
+                      )}
+                    </Button>
+                  </div>
+                ) : selected.diagnosis_text ? (
+                  <p className="text-xs rounded-xl border border-border bg-muted/40 p-3">
+                    {selected.diagnosis_text}
+                  </p>
+                ) : null}
+              </div>
+
               {/* Diagnosis codes — create inline when missing */}
               {(selected.status === "draft" || selected.status === "submitted") && (
                 <div>
                   <Label className="text-xs font-bold">Diagnosis codes (ICD-10)</Label>
                   <p className="text-[11px] text-muted-foreground mb-2">
                     NHIMA will not process a claim without at least one diagnosis code.
-                    Add the codes from the patient's notes here.
+                    Use the recorded diagnosis above to pick the right codes.
                   </p>
                   <div className="flex flex-wrap gap-2 mb-2">
                     {diagCodes.map((code) => (
