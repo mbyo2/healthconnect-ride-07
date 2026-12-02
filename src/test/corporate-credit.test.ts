@@ -9,8 +9,10 @@ import {
   daysBetween,
   statementOutstanding,
   statementPreviewOutstanding,
+  validateCorporateAccountInput,
   validateStatementPaymentInput,
   wouldExceedCreditLimit,
+  STATEMENT_STATUS_LABELS,
 } from "@/lib/corporateCredit";
 
 const readSrc = (p: string) => readFileSync(resolve(__dirname, "../../", p), "utf8");
@@ -227,6 +229,123 @@ describe("Corporate migration · source guards", () => {
   });
 });
 
+describe("Corporate account form · validation (fix round 2026-12-02)", () => {
+  const ZERO_LIMIT_MESSAGE =
+    "Enter the credit limit the company has agreed — it can't be zero.";
+
+  it("opening an account refuses an empty credit limit in plain language", () => {
+    expect(
+      validateCorporateAccountInput(
+        { company_name: "QA Mining Ltd", credit_limit: "", settlement_terms_days: "30" },
+        "create",
+      ),
+    ).toBe(ZERO_LIMIT_MESSAGE);
+  });
+
+  it("opening an account refuses a zero or negative credit limit", () => {
+    for (const credit_limit of ["0", "0.00", "-100"]) {
+      expect(
+        validateCorporateAccountInput(
+          { company_name: "QA Mining Ltd", credit_limit, settlement_terms_days: "30" },
+          "create",
+        ),
+      ).toBe(ZERO_LIMIT_MESSAGE);
+    }
+  });
+
+  it("opening an account accepts a real limit and typed terms", () => {
+    expect(
+      validateCorporateAccountInput(
+        { company_name: "QA Mining Ltd", credit_limit: "5000", settlement_terms_days: "30" },
+        "create",
+      ),
+    ).toBeNull();
+  });
+
+  it("editing may deliberately freeze an account at zero, but never blank", () => {
+    expect(
+      validateCorporateAccountInput(
+        { company_name: "QA Mining Ltd", credit_limit: "0", settlement_terms_days: "30" },
+        "edit",
+      ),
+    ).toBeNull();
+    expect(
+      validateCorporateAccountInput(
+        { company_name: "QA Mining Ltd", credit_limit: "", settlement_terms_days: "30" },
+        "edit",
+      ),
+    ).not.toBeNull();
+  });
+
+  it("settlement terms must be typed — never silently assumed", () => {
+    expect(
+      validateCorporateAccountInput(
+        { company_name: "QA Mining Ltd", credit_limit: "5000", settlement_terms_days: "" },
+        "create",
+      ),
+    ).toMatch(/settlement terms/);
+  });
+
+  it("a company name is required in both modes", () => {
+    for (const mode of ["create", "edit"] as const) {
+      expect(
+        validateCorporateAccountInput(
+          { company_name: "  ", credit_limit: "5000", settlement_terms_days: "30" },
+          mode,
+        ),
+      ).toBe("Enter the company name.");
+    }
+  });
+});
+
+describe("Corporate statement status labels (fix round 2026-12-02)", () => {
+  it("open reads Open and partially_paid reads Partially paid", () => {
+    expect(STATEMENT_STATUS_LABELS.open).toBe("Open");
+    expect(STATEMENT_STATUS_LABELS.partially_paid).toBe("Partially paid");
+    expect(STATEMENT_STATUS_LABELS.issued).toBe("Issued");
+    expect(STATEMENT_STATUS_LABELS.paid).toBe("Paid");
+  });
+
+  it("the retired wordings are gone", () => {
+    const labels = Object.values(STATEMENT_STATUS_LABELS);
+    expect(labels).not.toContain("Being prepared");
+    expect(labels).not.toContain("Partly paid");
+  });
+});
+
+describe("Corporate panel · fix round guards (2026-12-02)", () => {
+  const panel = readSrc("src/components/billing/CorporateAccountsPanel.tsx");
+
+  it("no value-like numeric placeholders on the money/terms fields", () => {
+    expect(panel).not.toContain('placeholder="5000"');
+    expect(panel).not.toContain('placeholder="30"');
+    // Help text carries the guidance instead of a fake pre-filled value.
+    expect(panel).toContain("Type the limit the company has agreed");
+  });
+
+  it("the account form validates inline before submit", () => {
+    expect(panel).toContain("validateCorporateAccountInput");
+    expect(panel).toContain("accountFormError");
+    expect(panel).toContain('role="alert"');
+  });
+
+  it("the roster search always answers — no-match and too-short states", () => {
+    expect(panel).toContain("No patients at this facility match");
+    expect(panel).toContain("must first be registered with this facility");
+    expect(panel).toContain("Type at least 2 characters");
+    expect(panel).toContain("patientSearchNote");
+  });
+
+  it("mutations re-sync the open account's header figures in-session", () => {
+    expect(panel).toContain("refreshSelectedAccount");
+    expect(panel).toContain("refreshSelectedAccount(freshAccounts)");
+  });
+
+  it("the dialog terms stat renders the number and 'days' as one string", () => {
+    expect(panel).toContain("${selected.settlement_terms_days} days");
+  });
+});
+
 describe("Corporate panel · mounted where billing staff work", () => {
   it("is mounted in the Institution Dashboard Revenue Cycle tab", () => {
     const dashboard = readSrc("src/pages/InstitutionDashboard.tsx");
@@ -237,6 +356,22 @@ describe("Corporate panel · mounted where billing staff work", () => {
     const workflow = readSrc("src/components/workflows/BillingStaffWorkflow.tsx");
     expect(workflow).toContain('value="corporate"');
     expect(workflow).toContain("CorporateAccountsPanel");
+  });
+
+  it("is mounted on the HMS Billing surface billing staff are routed to", () => {
+    // billing_staff land on /staff-dashboard (ROLE_META), whose billing
+    // quick actions all open /hospital-management?tab=billing; the
+    // BillingStaffWorkflow console renders only on /home, which
+    // redirects non-patient roles away — so the HMS Billing tab is the
+    // mount a billing_staff user can actually reach.
+    const hms = readSrc("src/pages/HospitalManagement.tsx");
+    expect(hms).toContain("CorporateAccountsPanel");
+    expect(hms).toContain("HospitalBilling");
+    const roleConfig = readSrc("src/config/roleConfig.ts");
+    expect(roleConfig).toContain("[USER_ROLES.BILLING_STAFF]");
+    expect(roleConfig).toContain("landingPage: '/staff-dashboard'");
+    const staffDashboard = readSrc("src/pages/StaffDashboard.tsx");
+    expect(staffDashboard).toContain("/hospital-management?tab=billing");
   });
 
   it("panel copy names the guardrails (authorised list, credit limit, statement)", () => {

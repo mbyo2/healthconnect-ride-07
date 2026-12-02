@@ -43,6 +43,7 @@ import {
   buildStatementCsv,
   statementOutstanding,
   statementPreviewOutstanding,
+  validateCorporateAccountInput,
   validateStatementPaymentInput,
   type AgeingBuckets,
 } from "@/lib/corporateCredit";
@@ -195,6 +196,7 @@ export const CorporateAccountsPanel: React.FC = () => {
 
   const [accountDialog, setAccountDialog] = useState<null | { mode: "create" } | { mode: "edit"; account: CorporateAccount }>(null);
   const [accountForm, setAccountForm] = useState(emptyAccountForm);
+  const [accountFormError, setAccountFormError] = useState<string | null>(null);
 
   const [selected, setSelected] = useState<CorporateAccount | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
@@ -207,6 +209,7 @@ export const CorporateAccountsPanel: React.FC = () => {
 
   const [patientQuery, setPatientQuery] = useState("");
   const [patientHits, setPatientHits] = useState<PatientHit[]>([]);
+  const [patientSearchNote, setPatientSearchNote] = useState<string | null>(null);
   const [pickedPatient, setPickedPatient] = useState<PatientHit | null>(null);
   const [employeeNumber, setEmployeeNumber] = useState("");
 
@@ -226,8 +229,8 @@ export const CorporateAccountsPanel: React.FC = () => {
   });
   const [payError, setPayError] = useState<string | null>(null);
 
-  const fetchAccounts = useCallback(async () => {
-    if (!institutionId) return;
+  const fetchAccounts = useCallback(async (): Promise<CorporateAccount[] | null> => {
+    if (!institutionId) return null;
     setLoading(true);
     try {
       const [{ data, error }, facilityRes] = await Promise.all([
@@ -241,14 +244,35 @@ export const CorporateAccountsPanel: React.FC = () => {
           .single(),
       ]);
       if (error) throw error;
-      setAccounts((data as CorporateAccount[]) || []);
+      const fresh = (data as CorporateAccount[]) || [];
+      setAccounts(fresh);
       if (facilityRes.data) setFacilityName((facilityRes.data as { name: string }).name);
+      return fresh;
     } catch (err) {
       toast.error(friendlyErrorMessage(err, "Company accounts could not be loaded. Please try again."));
+      return null;
     } finally {
       setLoading(false);
     }
   }, [institutionId]);
+
+  /**
+   * Mirror of the NHIMA panel's refreshSelected: after any mutation,
+   * replace the open dialog's account snapshot with the fresh overview
+   * row so the header stats (Outstanding / Available credit / Terms)
+   * update in the same session instead of only on close/reopen.
+   */
+  const refreshSelectedAccount = (
+    freshAccounts: CorporateAccount[] | null,
+  ): CorporateAccount | null => {
+    if (!selected) return null;
+    const fresh = freshAccounts?.find((a) => a.id === selected.id);
+    if (fresh) {
+      setSelected(fresh);
+      return fresh;
+    }
+    return selected;
+  };
 
   useEffect(() => {
     fetchAccounts();
@@ -352,6 +376,10 @@ export const CorporateAccountsPanel: React.FC = () => {
     setSelected(account);
     setAgeing(null);
     setPayError(null);
+    setPatientQuery("");
+    setPatientHits([]);
+    setPatientSearchNote(null);
+    setPickedPatient(null);
     fetchDetail(account);
   };
 
@@ -373,8 +401,14 @@ export const CorporateAccountsPanel: React.FC = () => {
       const { error } = await (supabase as any).rpc(fn, args);
       if (error) throw error;
       toast.success(success);
-      await fetchAccounts();
-      if (selected) await fetchDetail(selected);
+      const freshAccounts = await fetchAccounts();
+      if (selected) {
+        // Re-sync the open dialog's snapshot from the fresh overview
+        // BEFORE reloading its detail, so header figures never lag a
+        // mutation behind (post charge, payment, suspend, roster).
+        const current = refreshSelectedAccount(freshAccounts);
+        await fetchDetail(current ?? selected);
+      }
       return true;
     } catch (err) {
       toast.error(rpcErrorMessage(err, fallback));
@@ -385,16 +419,20 @@ export const CorporateAccountsPanel: React.FC = () => {
   };
 
   const submitAccountForm = async () => {
-    const limit = Number(accountForm.credit_limit || 0);
-    const terms = parseInt(accountForm.settlement_terms_days || "30", 10);
-    if (!accountForm.company_name.trim()) {
-      toast.error("Enter the company name.");
+    // Inline, before anything is sent: an untouched credit-limit field
+    // must never silently become a K0.00 account (the placeholder trap
+    // from the rendered pass), and terms must be typed, not assumed.
+    const problem = validateCorporateAccountInput(
+      accountForm,
+      accountDialog?.mode === "edit" ? "edit" : "create",
+    );
+    if (problem) {
+      setAccountFormError(problem);
       return;
     }
-    if (!Number.isFinite(limit) || limit < 0) {
-      toast.error("Enter a credit limit of zero or more.");
-      return;
-    }
+    setAccountFormError(null);
+    const limit = Number(accountForm.credit_limit);
+    const terms = parseInt(accountForm.settlement_terms_days, 10);
     if (accountDialog?.mode === "edit") {
       const ok = await runRpc(
         "account-save",
@@ -406,7 +444,7 @@ export const CorporateAccountsPanel: React.FC = () => {
           p_billing_email: accountForm.billing_email || null,
           p_billing_phone: accountForm.billing_phone || null,
           p_credit_limit: limit,
-          p_settlement_terms_days: Number.isFinite(terms) ? terms : 30,
+          p_settlement_terms_days: terms,
         },
         "Company account updated.",
         "The account could not be updated.",
@@ -423,7 +461,7 @@ export const CorporateAccountsPanel: React.FC = () => {
           p_billing_email: accountForm.billing_email || null,
           p_billing_phone: accountForm.billing_phone || null,
           p_credit_limit: limit,
-          p_settlement_terms_days: Number.isFinite(terms) ? terms : 30,
+          p_settlement_terms_days: terms,
         },
         "Company account opened.",
         "The account could not be opened.",
@@ -441,13 +479,18 @@ export const CorporateAccountsPanel: React.FC = () => {
       next === "suspended" ? "Account suspended." : "Account reactivated.",
       "The account status could not be changed.",
     );
-    if (selected?.id === account.id) setSelected({ ...account, status: next });
+    // No manual status patch here: runRpc already re-synced `selected`
+    // from the fresh overview, which carries the new status AND the
+    // current figures — patching from this stale snapshot would undo it.
   };
 
   const searchPatients = async () => {
     const q = patientQuery.trim();
     if (q.length < 2) {
+      // Never silent: say why nothing was searched (the rendered pass
+      // found a search that gave no feedback at all).
       setPatientHits([]);
+      setPatientSearchNote("Type at least 2 characters of the patient's name, then press Search.");
       return;
     }
     const { data, error } = await supabase
@@ -459,11 +502,15 @@ export const CorporateAccountsPanel: React.FC = () => {
       toast.error(friendlyErrorMessage(error, "Patient search failed. Please try again."));
       return;
     }
-    setPatientHits(
-      ((data as any[]) || []).map((p) => ({
-        id: p.id,
-        name: `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || "Patient",
-      })),
+    const hits = ((data as any[]) || []).map((p) => ({
+      id: p.id,
+      name: `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || "Patient",
+    }));
+    setPatientHits(hits);
+    setPatientSearchNote(
+      hits.length === 0
+        ? `No patients at this facility match "${q}". A patient must first be registered with this facility before they can be added to a company's authorised list.`
+        : null,
     );
   };
 
@@ -493,6 +540,7 @@ export const CorporateAccountsPanel: React.FC = () => {
       setEmployeeNumber("");
       setPatientQuery("");
       setPatientHits([]);
+      setPatientSearchNote(null);
     }
   };
 
@@ -573,8 +621,9 @@ export const CorporateAccountsPanel: React.FC = () => {
       });
       if (error) throw error;
       toast.success("Payment recorded.");
-      await fetchAccounts();
-      await fetchDetail(selected);
+      const freshAccounts = await fetchAccounts();
+      const current = refreshSelectedAccount(freshAccounts);
+      await fetchDetail(current ?? selected);
       const { data } = await (supabase as any)
         .from("corporate_statements")
         .select("*")
@@ -649,6 +698,7 @@ export const CorporateAccountsPanel: React.FC = () => {
           className={GOLD_BUTTON}
           onClick={() => {
             setAccountForm(emptyAccountForm);
+            setAccountFormError(null);
             setAccountDialog({ mode: "create" });
           }}
         >
@@ -737,6 +787,7 @@ export const CorporateAccountsPanel: React.FC = () => {
                         credit_limit: String(account.credit_limit),
                         settlement_terms_days: String(account.settlement_terms_days),
                       });
+                      setAccountFormError(null);
                       setAccountDialog({ mode: "edit", account });
                     }}
                   >
@@ -818,8 +869,11 @@ export const CorporateAccountsPanel: React.FC = () => {
                   step="0.01"
                   value={accountForm.credit_limit}
                   onChange={(e) => setAccountForm({ ...accountForm, credit_limit: e.target.value })}
-                  placeholder="5000"
                 />
+                <p className="text-xs text-muted-foreground mt-1">
+                  The most this facility will treat on account for this company, in
+                  kwacha. Type the limit the company has agreed.
+                </p>
               </div>
               <div>
                 <Label>Settlement terms (days)</Label>
@@ -831,10 +885,18 @@ export const CorporateAccountsPanel: React.FC = () => {
                   onChange={(e) =>
                     setAccountForm({ ...accountForm, settlement_terms_days: e.target.value })
                   }
-                  placeholder="30"
                 />
+                <p className="text-xs text-muted-foreground mt-1">
+                  How many days the company has to pay each statement after it is
+                  issued.
+                </p>
               </div>
             </div>
+            {accountFormError && (
+              <p role="alert" className="text-sm text-destructive font-medium">
+                {accountFormError}
+              </p>
+            )}
             <Button className={`${GOLD_BUTTON} w-full`} disabled={busy === "account-save"} onClick={submitAccountForm}>
               {busy === "account-save" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {accountDialog?.mode === "edit" ? "Save changes" : "Open account"}
@@ -877,7 +939,7 @@ export const CorporateAccountsPanel: React.FC = () => {
                     </div>
                     <div className="rounded-lg border border-border p-3">
                       <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Terms</p>
-                      <p className="text-2xl font-extrabold">{selected.settlement_terms_days} days</p>
+                      <p className="text-2xl font-extrabold">{`${selected.settlement_terms_days} days`}</p>
                     </div>
                   </div>
 
@@ -956,6 +1018,7 @@ export const CorporateAccountsPanel: React.FC = () => {
                           value={pickedPatient ? pickedPatient.name : patientQuery}
                           onChange={(e) => {
                             setPickedPatient(null);
+                            setPatientSearchNote(null);
                             setPatientQuery(e.target.value);
                           }}
                           onKeyDown={(e) => e.key === "Enter" && searchPatients()}
@@ -970,6 +1033,7 @@ export const CorporateAccountsPanel: React.FC = () => {
                                 onClick={() => {
                                   setPickedPatient(hit);
                                   setPatientHits([]);
+                                  setPatientSearchNote(null);
                                 }}
                               >
                                 {hit.name}
@@ -982,6 +1046,9 @@ export const CorporateAccountsPanel: React.FC = () => {
                         <Search className="h-4 w-4 mr-1" /> Search
                       </Button>
                     </div>
+                    {patientSearchNote && !pickedPatient && (
+                      <p className="mt-2 text-sm text-muted-foreground">{patientSearchNote}</p>
+                    )}
                     <div className="mt-2 flex flex-col sm:flex-row gap-2">
                       <Input
                         value={employeeNumber}

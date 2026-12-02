@@ -15,6 +15,9 @@
  *  - validateStatementPaymentInput: mirrors
  *    record_corporate_statement_payment's own rules so a refusal is
  *    instant and explained in place, never a silent spinner.
+ *  - validateCorporateAccountInput: the open/edit account form rules —
+ *    above all, opening an account requires a real, positive credit
+ *    limit (an untouched field must never become a silent K0.00).
  *  - buildStatementCsv: the itemised statement file the facility
  *    sends the company.
  */
@@ -46,9 +49,9 @@ export const ACCOUNT_STATUS_LABELS: Record<string, string> = {
 };
 
 export const STATEMENT_STATUS_LABELS: Record<string, string> = {
-  open: "Being prepared",
+  open: "Open",
   issued: "Issued",
-  partially_paid: "Partly paid",
+  partially_paid: "Partially paid",
   paid: "Paid",
 };
 
@@ -158,6 +161,47 @@ export function validateStatementPaymentInput(input: {
   }
   if (!input.reference.trim()) {
     return "Add the payment reference so this payment can be traced later.";
+  }
+  return null;
+}
+
+/**
+ * Client-side validation for the open/edit company account form.
+ * Returns a plain-language problem, or null when the input is valid.
+ *
+ * Opening an account with an empty or zero credit limit was a real
+ * trap (rendered pass, 2026-12-02): the limit field's placeholder read
+ * as a pre-filled value, so an untouched field silently opened the
+ * account with a K0.00 limit. On create the limit must therefore be a
+ * real, positive agreement. Editing an existing account may still set
+ * the limit to zero (a deliberate freeze), but never blank or negative.
+ * Settlement terms must be typed in both modes — an untouched or
+ * cleared field is refused instead of silently assuming 30 days.
+ */
+export function validateCorporateAccountInput(
+  input: {
+    company_name: string;
+    credit_limit: string;
+    settlement_terms_days: string;
+  },
+  mode: "create" | "edit",
+): string | null {
+  if (!input.company_name.trim()) {
+    return "Enter the company name.";
+  }
+  const limitText = input.credit_limit.trim();
+  const limit = Number(limitText);
+  if (mode === "create") {
+    if (!limitText || !Number.isFinite(limit) || limit <= 0) {
+      return "Enter the credit limit the company has agreed — it can't be zero.";
+    }
+  } else if (!limitText || !Number.isFinite(limit) || limit < 0) {
+    return "Enter a credit limit of zero or more.";
+  }
+  const termsText = input.settlement_terms_days.trim();
+  const terms = Number(termsText);
+  if (!termsText || !Number.isFinite(terms) || terms < 0) {
+    return "Enter the settlement terms in days — how long the company has to pay each statement.";
   }
   return null;
 }

@@ -20,6 +20,7 @@ import { ICU } from "@/components/hospital/ICU";
 import { AmbulanceStaffWorkflow } from "@/components/workflows/AmbulanceStaffWorkflow";
 import { StaffRoster } from "@/components/hospital/StaffRoster";
 import { HospitalBilling } from "@/components/hospital/HospitalBilling";
+import { CorporateAccountsPanel } from "@/components/billing/CorporateAccountsPanel";
 import { EMRCaseSheets } from "@/components/hospital/EMRCaseSheets";
 import { HospitalPharmacy } from "@/components/hospital/HospitalPharmacy";
 import { HospitalLab } from "@/components/hospital/HospitalLab";
@@ -350,7 +351,19 @@ export const HospitalManagement = () => {
             <TabsContent value="departments">
               <DepartmentManagement hospital={hospital} departments={departments} onRefresh={refreshAll} />
             </TabsContent>
-            <TabsContent value="billing">{mod("billing", <HospitalBilling hospital={hospital} admissions={admissions} invoices={invoices} onRefresh={refreshAll} />)}</TabsContent>
+            {/* Corporate (employer) credit accounts also live on this
+                Billing surface: billing_staff land on /staff-dashboard,
+                whose quick actions all route here — the BillingStaffWorkflow
+                console that also carries the panel is only rendered on
+                /home, which redirects non-patient roles away, so this is
+                the mount billing staff can actually reach. Same panel
+                component, no duplicated state. */}
+            <TabsContent value="billing">{mod("billing", (
+              <div className="space-y-6">
+                <HospitalBilling hospital={hospital} admissions={admissions} invoices={invoices} onRefresh={refreshAll} />
+                <CorporateAccountsPanel />
+              </div>
+            ))}</TabsContent>
             <TabsContent value="tariffs">{mod("tariffs", <TariffAndPriceManager />)}</TabsContent>
             <TabsContent value="procedure-prices">{mod("procedure-prices", hospitalId ? <ClinicalProcedurePricing institutionId={hospitalId} /> : null)}</TabsContent>
             <TabsContent value="referrals">{mod("referrals", <ReferralManagement />)}</TabsContent>
