@@ -57,6 +57,7 @@ import { CareManagementSuite } from "@/components/clinical/CareManagementSuite";
 import { UnifiedPatientHub } from "@/components/patient/UnifiedPatientHub";
 import AdvancedRevenueCycle from "@/components/rcm/AdvancedRevenueCycle";
 import { NhimaClaimsPanel } from "@/components/billing/NhimaClaimsPanel";
+import { CorporateAccountsPanel } from "@/components/billing/CorporateAccountsPanel";
 import MultiCenterAuditSuite from "@/components/governance/MultiCenterAuditSuite";
 
 // Per-archetype action configs — keyed by facility ARCHETYPE (see
@@ -1108,6 +1109,11 @@ export const InstitutionDashboard = () => {
                 billing_staff app role). */}
             <div className="rounded-lg border border-border bg-card p-6">
               <NhimaClaimsPanel />
+            </div>
+            {/* Corporate (employer) credit accounts live here too — the
+                third payer path next to patient and insurer. */}
+            <div className="rounded-lg border border-border bg-card p-6">
+              <CorporateAccountsPanel />
             </div>
             <DoctorFractionManager institutionId={institution.id} />
           </div>

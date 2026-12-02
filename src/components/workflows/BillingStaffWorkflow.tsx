@@ -13,6 +13,7 @@ import { useBillingModule, BillingInvoice } from "@/hooks/useBillingModule";
 import { format } from "date-fns";
 import { InsuranceClaimWorkflow } from "@/components/billing/InsuranceClaimWorkflow";
 import { NhimaClaimsPanel } from "@/components/billing/NhimaClaimsPanel";
+import { CorporateAccountsPanel } from "@/components/billing/CorporateAccountsPanel";
 import { DenialWorkqueue } from "@/components/billing/DenialWorkqueue";
 import { MultiCountryAccounting } from "@/components/accounting/MultiCountryAccounting";
 import { exportInvoicePDF } from "@/utils/pdfExport";
@@ -531,6 +532,9 @@ export const BillingStaffWorkflow = () => {
           <TabsTrigger value="nhima" className="text-xs font-semibold px-4 py-1.5 rounded-md ">
             NHIMA Claims
           </TabsTrigger>
+          <TabsTrigger value="corporate" className="text-xs font-semibold px-4 py-1.5 rounded-md ">
+            Corporate Accounts
+          </TabsTrigger>
           <TabsTrigger value="denials" className="text-xs font-semibold px-4 py-1.5 rounded-md ">
             Denials
           </TabsTrigger>
@@ -584,6 +588,10 @@ export const BillingStaffWorkflow = () => {
 
         <TabsContent value="nhima" className="mt-4">
           <NhimaClaimsPanel />
+        </TabsContent>
+
+        <TabsContent value="corporate" className="mt-4">
+          <CorporateAccountsPanel />
         </TabsContent>
 
         <TabsContent value="denials" className="mt-4">
