@@ -11205,6 +11205,7 @@ export type Database = {
       institution_module_entitlements: {
         Row: {
           created_at: string
+          expires_at: string | null
           granted_at: string
           granted_by: string | null
           id: string
@@ -11216,6 +11217,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          expires_at?: string | null
           granted_at?: string
           granted_by?: string | null
           id?: string
@@ -11227,6 +11229,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          expires_at?: string | null
           granted_at?: string
           granted_by?: string | null
           id?: string

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Building2, CheckCircle2, Hourglass, Ban, RotateCcw, Plus, Search, Loader2, Sparkles } from "lucide-react";
+import { Building2, CheckCircle2, Hourglass, Ban, RotateCcw, Plus, Search, Loader2, Sparkles, CalendarClock, Gift } from "lucide-react";
 import {
   getEffectiveInstitutionModules,
   getAllCharterModules,
@@ -10,9 +10,11 @@ import {
   formatModulePrice,
   setInstitutionModuleEnabled,
   clearInstitutionModuleOverride,
+  grantExpiresAt,
   type EffectiveModule,
   type CharterModule,
   type ModulePrice,
+  type GrantDuration,
 } from "@/services/institutionModules";
 import { friendlyErrorMessage } from "@/utils/friendly-error";
 
@@ -36,6 +38,40 @@ export const InstitutionModuleManager = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [grantKey, setGrantKey] = useState("");
+  const [durationPreset, setDurationPreset] = useState("none");
+  const [customDays, setCustomDays] = useState("");
+  const [reason, setReason] = useState("");
+
+  /** Duration chosen in the picker, applied to Enable / Grant / Renew / Suspend. */
+  const selectedDuration = (): GrantDuration => {
+    switch (durationPreset) {
+      case "7d": return { kind: "days", days: 7 };
+      case "30d": return { kind: "days", days: 30 };
+      case "90d": return { kind: "days", days: 90 };
+      case "6m": return { kind: "months", months: 6 };
+      case "12m": return { kind: "months", months: 12 };
+      case "custom": {
+        const d = parseInt(customDays, 10);
+        return Number.isFinite(d) && d > 0 ? { kind: "days", days: d } : { kind: "none" };
+      }
+      default: return { kind: "none" };
+    }
+  };
+
+  const durationText = (): string => {
+    const exp = grantExpiresAt(selectedDuration());
+    return exp
+      ? `until ${new Date(exp).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
+      : "no expiry";
+  };
+
+  const expiryText = (m: EffectiveModule): string | null => {
+    if (!m.expires_at) return null;
+    const exp = new Date(m.expires_at);
+    const days = Math.ceil((exp.getTime() - Date.now()) / 86_400_000);
+    const date = exp.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    return days > 0 ? `until ${date} · ${days} day${days === 1 ? "" : "s"} left` : `until ${date}`;
+  };
 
   // Institution search (debounced lightly by only querying on 2+ chars).
   useEffect(() => {
@@ -94,6 +130,9 @@ export const InstitutionModuleManager = () => {
     setSaving(m.module_key);
     try {
       const { data: { user } } = await supabase.auth.getUser();
+      const note = reason.trim() || (enable
+        ? `Enabled free by platform admin${priceLabel ? ` (list price ${priceLabel} — not charged)` : ""}${tier ? ` (tier default: ${m.status})` : ""}`
+        : "Suspended by platform admin");
       await setInstitutionModuleEnabled(
         supabase as any,
         selectedId,
@@ -101,14 +140,37 @@ export const InstitutionModuleManager = () => {
         m.module_name,
         enable,
         user?.id || "",
-        enable
-          ? `Enabled by platform admin${priceLabel ? ` @ ${priceLabel}` : ""}${tier ? ` (tier default: ${m.status})` : ""}`
-          : "Suspended by platform admin"
+        note,
+        grantExpiresAt(selectedDuration())
       );
-      toast.success(enable ? `“${m.module_name}” enabled for ${selected?.name}${priceLabel ? ` (${priceLabel})` : ""}` : `“${m.module_name}” suspended for ${selected?.name}`);
+      toast.success(enable ? `“${m.module_name}” enabled free for ${selected?.name} (${durationText()})` : `“${m.module_name}” suspended for ${selected?.name}`);
       await loadModules(selectedId, selected?.type_code || null);
     } catch (e: any) {
       toast.error(friendlyErrorMessage(e, "Failed to update module"));
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  /** Re-apply the picked duration to an existing grant/suspension (renewal). */
+  const renewModule = async (m: EffectiveModule) => {
+    setSaving(m.module_key);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      await setInstitutionModuleEnabled(
+        supabase as any,
+        selectedId,
+        m.module_key,
+        m.module_name,
+        m.source === "admin_grant",
+        user?.id || "",
+        reason.trim() || "Renewed by platform admin",
+        grantExpiresAt(selectedDuration())
+      );
+      toast.success(`“${m.module_name}” renewed for ${selected?.name} (${durationText()})`);
+      await loadModules(selectedId, selected?.type_code || null);
+    } catch (e: any) {
+      toast.error(friendlyErrorMessage(e, "Failed to renew module"));
     } finally {
       setSaving(null);
     }
@@ -135,9 +197,10 @@ export const InstitutionModuleManager = () => {
       const { data: { user } } = await supabase.auth.getUser();
       await setInstitutionModuleEnabled(
         supabase as any, selectedId, grantKey, meta?.module_name || grantKey,
-        true, user?.id || "", "Off-plan module granted by platform admin"
+        true, user?.id || "", reason.trim() || "Off-plan module granted free by platform admin",
+        grantExpiresAt(selectedDuration())
       );
-      toast.success(`“${meta?.module_name || grantKey}” granted to ${selected?.name}`);
+      toast.success(`“${meta?.module_name || grantKey}” granted free to ${selected?.name} (${durationText()})`);
       setGrantKey("");
       await loadModules(selectedId, selected?.type_code || null);
     } catch (e: any) {
@@ -160,7 +223,9 @@ export const InstitutionModuleManager = () => {
         </h2>
         <p className="text-xs text-graphite-500 mt-1">
           Flip modules on or off per institution — e.g. when a hospital manager requests ICU, theatre,
-          or insurance claims. Changes apply on the institution's next dashboard load. No code, no redeploy.
+          or insurance claims. Superadmin grants are <span className="font-semibold text-midnight">free and active immediately</span> —
+          no payment, no subscription check — and can be timed (days or months); when a timed grant lapses the
+          module returns to its tier default. Changes apply on the institution's next dashboard load. No code, no redeploy.
         </p>
       </div>
 
@@ -210,6 +275,49 @@ export const InstitutionModuleManager = () => {
             </p>
           ) : (
             <>
+              {/* Grant controls: duration + reason, applied to Enable / Grant / Renew / Suspend */}
+              <div className="mt-3 rounded-xl border border-border bg-canvas-mist/40 p-3">
+                <p className="text-xs font-semibold flex items-center gap-1.5 mb-2">
+                  <CalendarClock className="h-3.5 w-3.5" /> Grant duration &amp; reason
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    value={durationPreset}
+                    onChange={(e) => setDurationPreset(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-border text-sm font-medium"
+                    aria-label="Grant duration"
+                  >
+                    <option value="none">No expiry (permanent)</option>
+                    <option value="7d">7 days</option>
+                    <option value="30d">30 days</option>
+                    <option value="90d">90 days</option>
+                    <option value="6m">6 months</option>
+                    <option value="12m">12 months</option>
+                    <option value="custom">Custom days…</option>
+                  </select>
+                  {durationPreset === "custom" && (
+                    <input
+                      value={customDays}
+                      onChange={(e) => setCustomDays(e.target.value.replace(/[^0-9]/g, ""))}
+                      placeholder="Days"
+                      inputMode="numeric"
+                      className="w-24 px-3 py-2 rounded-xl border border-border text-sm font-medium"
+                      aria-label="Custom duration in days"
+                    />
+                  )}
+                  <input
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder="Reason (optional) — recorded with the grant"
+                    className="flex-1 min-w-[180px] px-3 py-2 rounded-xl border border-border text-sm font-medium"
+                    aria-label="Grant reason"
+                  />
+                </div>
+                <p className="text-xs text-graphite-500 mt-2">
+                  Applies to the next Enable, Grant, Renew or Suspend. Grants are free — the duration only sets when the module returns to its tier default.
+                </p>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mt-3">
                 {modules.map((m) => {
                   const isLive = m.effective === "live";
@@ -229,11 +337,23 @@ export const InstitutionModuleManager = () => {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold truncate" title={m.module_name}>{m.module_name}</p>
-                        <p className="text-xs text-graphite-500">
-                          {m.source === "charter" ? (isLive ? "Tier default" : "Tier default · planned")
-                          : m.source === "admin_grant" ? "Added by admin" : "Suspended by admin"}
-                          {priceLabel && <span className="ml-1 font-semibold text-primary-600">{priceLabel}</span>}
-                        </p>
+                        {m.source === "admin_grant" ? (
+                          <>
+                            <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-primary-100 text-primary-700 text-[11px] font-bold">
+                              <Gift className="h-3 w-3" /> Free superadmin grant
+                            </span>
+                            <p className="text-xs text-graphite-500 mt-1">
+                              {expiryText(m) ?? "No expiry"}
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-xs text-graphite-500">
+                            {m.source === "charter" ? (isLive ? "Tier default" : "Tier default · planned")
+                            : m.source === "admin_revoke" ? "Suspended by admin" : "Subscription lapsed"}
+                            {m.source === "admin_revoke" && expiryText(m) && <span> · {expiryText(m)}</span>}
+                            {priceLabel && <span className="ml-1 font-semibold text-primary-600">{priceLabel}</span>}
+                          </p>
+                        )}
                         <div className="flex items-center gap-2 mt-2">
                           <button
                             onClick={() => toggleModule(m)}
@@ -244,6 +364,16 @@ export const InstitutionModuleManager = () => {
                           >
                             {saving === m.module_key ? "…" : isLive ? "Suspend" : "Enable"}
                           </button>
+                          {(m.source === "admin_grant" || m.source === "admin_revoke") && (
+                            <button
+                              onClick={() => renewModule(m)}
+                              disabled={saving === m.module_key}
+                              title="Re-apply the duration picked above (renews the grant)"
+                              className="text-xs font-bold text-primary-600 hover:text-primary-700 flex items-center gap-1"
+                            >
+                              <CalendarClock className="h-3 w-3" /> Renew
+                            </button>
+                          )}
                           {m.source !== "charter" && (
                             <button
                               onClick={() => resetModule(m)}

@@ -22,6 +22,8 @@ export type EffectiveModule = CharterModule & {
   granted_by?: string | null;
   granted_at?: string | null;
   note?: string | null;
+  /** Expiry of the admin override (ISO string); null/absent = permanent. */
+  expires_at?: string | null;
 };
 
 export type EntitlementRow = {
@@ -32,6 +34,8 @@ export type EntitlementRow = {
   granted_by: string | null;
   granted_at: string | null;
   note: string | null;
+  /** Override expiry (ISO string); null = permanent. Expired rows are ignored by resolution. */
+  expires_at: string | null;
 };
 
 /**
@@ -93,7 +97,7 @@ export async function getEntitlements(
 ): Promise<EntitlementRow[]> {
   const { data, error } = await supabase
     .from("institution_module_entitlements")
-    .select("institution_id, module_key, module_name, is_enabled, granted_by, granted_at, note")
+    .select("institution_id, module_key, module_name, is_enabled, granted_by, granted_at, note, expires_at")
     .eq("institution_id", institutionId);
   if (error) throw error;
   return (data || []) as EntitlementRow[];
@@ -104,13 +108,22 @@ export async function getEntitlements(
  * A grant (is_enabled=true) turns even a "planned" module live;
  * a revoke (is_enabled=false) suspends even a "live" module.
  * Grants for module_keys outside the tier charter are appended as live.
+ *
+ * Expiry: an entitlement whose expires_at is in the past is treated as
+ * absent — a lapsed grant AND a lapsed suspension both fall back to the
+ * charter default (the module's normal charter/pricing state). There is
+ * no third state.
  */
 export function mergeEffectiveModules(
   charter: CharterModule[],
-  entitlements: EntitlementRow[]
+  entitlements: EntitlementRow[],
+  now: Date = new Date()
 ): EffectiveModule[] {
+  const active = entitlements.filter(
+    (e) => !e.expires_at || new Date(e.expires_at).getTime() > now.getTime()
+  );
   const byKey = new Map<string, EntitlementRow>();
-  entitlements.forEach((e) => byKey.set(e.module_key, e));
+  active.forEach((e) => byKey.set(e.module_key, e));
 
   const merged: EffectiveModule[] = charter.map((m) => {
     const e = byKey.get(m.module_key);
@@ -123,12 +136,13 @@ export function mergeEffectiveModules(
       granted_by: e.granted_by,
       granted_at: e.granted_at,
       note: e.note,
+      expires_at: e.expires_at,
     };
   });
 
   // Off-charter grants (e.g. ICU for a clinic that requested it).
   const charterKeys = new Set(charter.map((m) => m.module_key));
-  entitlements
+  active
     .filter((e) => !charterKeys.has(e.module_key) && e.is_enabled)
     .forEach((e) => {
       merged.push({
@@ -141,6 +155,7 @@ export function mergeEffectiveModules(
         granted_by: e.granted_by,
         granted_at: e.granted_at,
         note: e.note,
+        expires_at: e.expires_at,
       });
     });
 
@@ -167,6 +182,13 @@ export function isPaidModulePrice(price: ModulePrice | undefined | null): boolea
  * returned untouched, and a non-blocking gate returns the list as-is.
  * Pure and reversible: renewing the subscription restores access on
  * the next resolution, with no entitlement rows written or removed.
+ *
+ * EXCEPTION (CEO order 2026-12-03): modules on an explicit platform
+ * admin/superadmin grant (source "admin_grant") are NEVER suspended
+ * by this gate. The superadmin grant is the free exception path —
+ * it activates without payment and stays active for its chosen
+ * duration (or permanently) regardless of subscription status.
+ * Modules on the normal charter/pricing basis keep today's gating.
  */
 export function applySubscriptionGate(
   modules: EffectiveModule[],
@@ -175,7 +197,7 @@ export function applySubscriptionGate(
 ): EffectiveModule[] {
   if (!gate?.blocksPaidModules) return modules;
   return modules.map((m) =>
-    m.effective === "live" && isPaidModulePrice(priceMap[m.module_key])
+    m.effective === "live" && m.source !== "admin_grant" && isPaidModulePrice(priceMap[m.module_key])
       ? { ...m, effective: "disabled" as const, source: "subscription_expired" as const }
       : m
   );
@@ -259,8 +281,38 @@ export function resolveModuleTypeInput(
 }
 
 /**
+ * How long a superadmin grant/suspension lasts. "none" = permanent
+ * (expires_at NULL). Days are exact 24h periods; months are calendar
+ * months from the grant moment.
+ */
+export type GrantDuration =
+  | { kind: "none" }
+  | { kind: "days"; days: number }
+  | { kind: "months"; months: number };
+
+/** Compute the expires_at ISO string for a grant duration (null = no expiry). */
+export function grantExpiresAt(
+  duration: GrantDuration | null | undefined,
+  from: Date = new Date()
+): string | null {
+  if (!duration || duration.kind === "none") return null;
+  const d = new Date(from);
+  if (duration.kind === "days") {
+    if (!(duration.days > 0)) return null;
+    d.setDate(d.getDate() + Math.floor(duration.days));
+  } else {
+    if (!(duration.months > 0)) return null;
+    d.setMonth(d.getMonth() + Math.floor(duration.months));
+  }
+  return d.toISOString();
+}
+
+/**
  * Grant or revoke a module for an institution (admin / superadmin only —
- * enforced by RLS on institution_module_entitlements).
+ * enforced by RLS on institution_module_entitlements). This is the FREE
+ * exception path: no payment or subscription check is involved. Pass
+ * expiresAt (ISO string) for a timed grant/suspension, or null for a
+ * permanent one; a lapsed override reverts to the charter default.
  */
 export async function setInstitutionModuleEnabled(
   supabase: SupabaseClient,
@@ -269,7 +321,8 @@ export async function setInstitutionModuleEnabled(
   moduleName: string,
   enabled: boolean,
   grantedBy: string,
-  note?: string | null
+  note?: string | null,
+  expiresAt?: string | null
 ): Promise<void> {
   const { error } = await supabase
     .from("institution_module_entitlements")
@@ -282,6 +335,7 @@ export async function setInstitutionModuleEnabled(
         granted_by: grantedBy,
         granted_at: new Date().toISOString(),
         note: note || null,
+        expires_at: expiresAt ?? null,
       },
       { onConflict: "institution_id,module_key" }
     );
