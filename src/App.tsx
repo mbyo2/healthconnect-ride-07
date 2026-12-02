@@ -6,7 +6,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { OfflineBanner } from '@/components/shared/OfflineBanner';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
-import { UserRolesProvider } from '@/context/UserRolesContext';
+import { UserRolesProvider, useUserRoles } from '@/context/UserRolesContext';
 import { SearchProvider } from '@/context/SearchContext';
 import { AccessibilityProvider } from '@/context/AccessibilityContext';
 import { RouteGuard } from '@/components/auth/RouteGuard';
@@ -189,6 +189,7 @@ import { RoleRedirect } from '@/components/auth/RoleRedirect';
 
 const AppContent = () => {
   const { user, isLoading, profile } = useAuth();
+  const { availableRoles, loading: rolesLoading } = useUserRoles();
 
   // Initialize Android Hardware Back Button listener
   useAndroidBackButton();
@@ -198,8 +199,20 @@ const AppContent = () => {
   const isNewUser = useMemo(() => {
     // Check if user needs onboarding based on profile data
     // Use is_profile_complete flag for more reliable onboarding detection
-    return profile?.is_profile_complete === false;
-  }, [profile]);
+    if (profile?.is_profile_complete !== false) return false;
+    // The profile-setup gate is a PATIENT onboarding step. Anyone holding a
+    // workspace role (institution staff/admin, clinician, pharmacy, …) must
+    // not be hard-gated into it: their setup happens inside their own
+    // workspace flows. Diagnosed 2026-12-02 — an institution billing user
+    // with an incomplete profile was bounced to "Complete Your Profile
+    // Setup" on every sign-in landing, yet could walk straight into the
+    // institution dashboard by deep link, so the gate was both wrong for
+    // staff and inconsistent. Roles are the gate input (never
+    // profiles.role); while roles are still loading we do not gate —
+    // RoleRedirect waits for the same load before routing.
+    if (rolesLoading) return false;
+    return !availableRoles.some((r) => r !== 'patient');
+  }, [profile, rolesLoading, availableRoles]);
 
   return (
     <SearchProvider>

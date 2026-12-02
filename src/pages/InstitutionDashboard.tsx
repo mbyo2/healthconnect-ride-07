@@ -56,6 +56,7 @@ import { FacilityJourneyCard } from "@/components/hospital/FacilityJourneyCard";
 import { CareManagementSuite } from "@/components/clinical/CareManagementSuite";
 import { UnifiedPatientHub } from "@/components/patient/UnifiedPatientHub";
 import AdvancedRevenueCycle from "@/components/rcm/AdvancedRevenueCycle";
+import { NhimaClaimsPanel } from "@/components/billing/NhimaClaimsPanel";
 import MultiCenterAuditSuite from "@/components/governance/MultiCenterAuditSuite";
 
 // Per-archetype action configs — keyed by facility ARCHETYPE (see
@@ -1097,6 +1098,15 @@ export const InstitutionDashboard = () => {
           <div className="space-y-6">
             <div className="rounded-lg border border-border bg-card p-6">
               <AdvancedRevenueCycle />
+            </div>
+            {/* NHIMA claims live here too — not only in the billing-staff
+                role console. Institution admins work from this dashboard;
+                before this mount they had no path to the panel at all
+                (diagnosed 2026-12-02: panel existed only inside
+                BillingStaffWorkflow, reachable solely with the
+                billing_staff app role). */}
+            <div className="rounded-lg border border-border bg-card p-6">
+              <NhimaClaimsPanel />
             </div>
             <DoctorFractionManager institutionId={institution.id} />
           </div>
