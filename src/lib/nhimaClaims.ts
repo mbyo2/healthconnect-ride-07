@@ -72,6 +72,59 @@ export function claimOutstanding(claim: ClaimLike): number {
 }
 
 /**
+ * "Still owed after this payment" preview for the remittance form:
+ * the claim's outstanding balance minus the amount being typed.
+ * (Round-2 fix, 2026-12-02: the panel previously previewed the
+ * unadjusted outstanding figure, so the number never moved while
+ * typing.) Blank/invalid input previews the current outstanding.
+ */
+export function remittancePreviewOutstanding(
+  claim: ClaimLike,
+  amountInput: string,
+): number {
+  const amount = Number(amountInput);
+  if (!Number.isFinite(amount) || amount <= 0) return claimOutstanding(claim);
+  return Math.max(0, round2(claimOutstanding(claim) - amount));
+}
+
+/**
+ * Client-side remittance validation — mirrors record_claim_remittance's
+ * own rules so a refusal is instant and explained in place, instead of
+ * a long spinner ending in a server rejection (round-2 fix,
+ * 2026-12-02: a blank reference silently appeared to do nothing).
+ * Returns a plain-language problem, or null when the input is valid.
+ */
+export function validateRemittanceInput(input: {
+  amount: string;
+  reference: string;
+}): string | null {
+  const amount = Number(input.amount);
+  if (!input.amount.trim() || !Number.isFinite(amount) || amount <= 0) {
+    return "Enter the amount the payer actually paid.";
+  }
+  if (!input.reference.trim()) {
+    return "Add the remittance advice reference so this payment can be traced later.";
+  }
+  return null;
+}
+
+/**
+ * Cross-component refresh signal: the NHIMA panel and the Revenue
+ * Cycle claims pipeline render the same insurance_claims rows on the
+ * institution dashboard. After any successful claim mutation the panel
+ * dispatches this event so the pipeline refetches in the same session
+ * (round-2 fix, 2026-12-02: it previously kept showing stale totals
+ * until a full page reload).
+ */
+export const NHIMA_CLAIMS_CHANGED_EVENT = "nhima-claims-changed";
+
+export function notifyNhimaClaimsChanged(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(NHIMA_CLAIMS_CHANGED_EVENT));
+  }
+}
+
+/**
  * The lifecycle transition_insurance_claim enforces. Payment states
  * (partially_paid, paid) are reached only through remittances, never by
  * a manual status change, so they do not appear as targets here.

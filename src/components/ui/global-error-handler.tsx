@@ -6,6 +6,20 @@ interface GlobalErrorHandlerProps {
   children: React.ReactNode;
 }
 
+/**
+ * Timeout-class failures are the app's designed degraded mode (every
+ * critical-path call is raced against a budget via withTimeout and the
+ * caller degrades/retries). Toasting "Something went wrong" for them
+ * turns a slow connection into alarm spam — on a slow landing, the
+ * concurrent timed fetches (profile, roles, notifications, institution
+ * context) produced five identical toasts for one slow network
+ * (round-2 diagnosis, 2026-12-02). They are still logged, never toasted.
+ */
+function isTimeoutLike(message: string, error?: unknown): boolean {
+  if ((error as { name?: string } | undefined)?.name === 'TimeoutError') return true;
+  return /timed out|timeout/i.test(message || '');
+}
+
 export function GlobalErrorHandler({ children }: GlobalErrorHandlerProps) {
   useEffect(() => {
     // Keep track of errors to avoid reporting duplicates
@@ -26,7 +40,9 @@ export function GlobalErrorHandler({ children }: GlobalErrorHandlerProps) {
           column: event.colno,
           type: 'global'
         });
-        
+
+        if (isTimeoutLike(event.message, event.error)) return false;
+
         // Display user-friendly error
         toast.error('Something went wrong', {
           description: 'We encountered an issue and our team has been notified.',
@@ -60,7 +76,8 @@ export function GlobalErrorHandler({ children }: GlobalErrorHandlerProps) {
         
         // Display user-friendly toast only for certain errors
         // This helps avoid spamming the user with technical errors
-        if (!errorMessage.includes('NetworkError') && 
+        if (!isTimeoutLike(errorMessage, event.reason) &&
+            !errorMessage.includes('NetworkError') &&
             !errorMessage.includes('AbortError') &&
             !errorMessage.includes('Failed to fetch') &&
             !errorMessage.includes('operation is insecure') &&

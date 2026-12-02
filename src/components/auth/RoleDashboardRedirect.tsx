@@ -9,11 +9,13 @@ interface RoleDashboardRedirectProps {
 }
 
 export const RoleDashboardRedirect = ({ fallbackPath = '/' }: RoleDashboardRedirectProps) => {
-  const { availableRoles, loading } = useUserRoles();
+  const { availableRoles, loading, rolesResolved } = useUserRoles();
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (loading) return;
+    // Never route on an unresolved (failed) roles fetch — the empty
+    // set is UNKNOWN, not "no roles" (round-2 fix, 2026-12-02).
+    if (loading || !rolesResolved) return;
 
     // Get the appropriate landing page based on user's roles
     const landingPage = getRoleLandingPage(availableRoles);
@@ -25,7 +27,7 @@ export const RoleDashboardRedirect = ({ fallbackPath = '/' }: RoleDashboardRedir
       // No roles assigned, redirect to fallback
       navigate(fallbackPath, { replace: true });
     }
-  }, [availableRoles, loading, navigate, fallbackPath]);
+  }, [availableRoles, loading, rolesResolved, navigate, fallbackPath]);
 
   return <LoadingScreen message="Redirecting to your dashboard..." />;
 };

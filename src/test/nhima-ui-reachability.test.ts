@@ -37,16 +37,24 @@ describe("NHIMA claims panel · reachable from the institution dashboard", () =>
 
 describe("Onboarding gate · workspace roles are not hard-gated", () => {
   const app = readSrc("src/App.tsx");
+  // The decision itself moved to src/lib/onboardingGate.ts in the
+  // round-2 fix (unit-tested in nhima-round2-fixes.test.ts); App
+  // delegates to it with the resolved-roles contract.
+  const gate = readSrc("src/lib/onboardingGate.ts");
 
   it("exempts any user holding a non-patient role", () => {
-    expect(app).toContain("availableRoles.some((r) => r !== 'patient')");
+    expect(gate).toContain("availableRoles.some((r) => r !== \"patient\")");
   });
 
-  it("does not gate while roles are still loading", () => {
-    expect(app).toContain("if (rolesLoading) return false;");
+  it("does not gate while roles are still loading or unresolved", () => {
+    expect(gate).toContain("if (input.rolesLoading || !input.rolesResolved) return false;");
   });
 
   it("still keys the gate on the profile-completion flag", () => {
-    expect(app).toContain("profile?.is_profile_complete !== false");
+    expect(gate).toContain("input.isProfileComplete !== false");
+  });
+
+  it("App delegates to the gate helper", () => {
+    expect(app).toContain("shouldGateToOnboarding({");
   });
 });

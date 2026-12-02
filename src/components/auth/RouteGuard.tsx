@@ -43,7 +43,7 @@ interface RouteGuardProps {
 
 export const RouteGuard: React.FC<RouteGuardProps> = ({ children, requireRoles }) => {
   const { user, loading: authLoading, signOut } = useAuth();
-  const { availableRoles, loading: rolesLoading } = useUserRoles();
+  const { availableRoles, loading: rolesLoading, rolesResolved } = useUserRoles();
   const location = useLocation();
   const navigate = useNavigate();
   const currentPath = location.pathname;
@@ -52,8 +52,10 @@ export const RouteGuard: React.FC<RouteGuardProps> = ({ children, requireRoles }
   const hasRequiredRole = !requireRoles || requireRoles.some(r => availableRoles.includes(r as any));
 
   useEffect(() => {
-    // Only run checks after loading is complete
-    if (authLoading || rolesLoading || loopStuck) return;
+    // Only run checks after loading is complete AND roles have resolved
+    // successfully — an unresolved (failed) roles fetch must never be
+    // read as "this user has no roles" (round-2 fix, 2026-12-02).
+    if (authLoading || rolesLoading || (user && !rolesResolved) || loopStuck) return;
 
     // Allow access to public routes
     if (PUBLIC_ROUTES.includes(currentPath)) {
@@ -145,8 +147,9 @@ export const RouteGuard: React.FC<RouteGuardProps> = ({ children, requireRoles }
     );
   }
 
-  // Show loading ONLY while initial auth/roles are loading
-  if (authLoading || rolesLoading) {
+  // Show loading ONLY while initial auth/roles are loading (or the
+  // roles fetch has not resolved yet for a signed-in user)
+  if (authLoading || rolesLoading || (user && !rolesResolved)) {
     return <LoadingScreen message="Checking permissions..." />;
   }
 

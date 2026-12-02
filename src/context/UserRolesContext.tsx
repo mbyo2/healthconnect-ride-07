@@ -14,6 +14,15 @@ interface UserRolesContextType {
   primaryRole: UserRole | null;
   availableRoles: UserRole[];
   loading: boolean;
+  /**
+   * True only once the user_roles fetch has SUCCEEDED for the current
+   * user. A failed/timed-out fetch leaves this false and availableRoles
+   * untouched — degraded is UNKNOWN, never a fabricated patient-only set
+   * (round-2 diagnosis 2026-12-02: the old timeout fallback settled
+   * patient-only roles, and the App onboarding gate trusted them,
+   * bouncing multi-role staff into patient onboarding on first landing).
+   */
+  rolesResolved: boolean;
   hasRole: (roles: UserRole[]) => boolean;
   hasAdminLevel: (levels: AdminLevel[]) => boolean;
   isAdmin: boolean;
@@ -130,6 +139,11 @@ export function UserRolesProvider({ children }: { children: React.ReactNode }) {
   const [currentRole, setCurrentRole] = useState<UserRole | null>(null);
   const [availableRoles, setAvailableRoles] = useState<UserRole[]>([]);
   const [loading, setLoading] = useState(true);
+  const [rolesResolved, setRolesResolved] = useState(false);
+  // Mirror of rolesResolved for use inside async loops without stale
+  // closures: once roles have resolved for a user, a later transient
+  // refetch failure must keep the known-good set rather than degrade it.
+  const resolvedRef = React.useRef(false);
 
   // Key the effect on PRIMITIVES, not object identities: AuthContext creates a
   // fresh `profile` object on every fetchProfile (which runs on every auth
@@ -139,126 +153,115 @@ export function UserRolesProvider({ children }: { children: React.ReactNode }) {
   const profileAdminLevel = profile?.admin_level;
   const userId = user?.id;
 
+  /**
+   * Load roles from user_roles — the ONLY role source (P1-25/P2-8:
+   * never profiles.role, never user_metadata).
+   *
+   * Failure contract (round-2 fix, 2026-12-02): the fetch is retried
+   * with backoff. Only a SUCCESSFUL query may settle the role set —
+   * including a successful empty result, which expandRawRoles maps to
+   * the patient baseline. A timed-out/errored fetch is UNKNOWN: it
+   * never fabricates patient-only roles. If roles had already resolved,
+   * the known-good set is kept; otherwise rolesResolved stays false so
+   * the route gates wait / offer a retry instead of misrouting.
+   *
+   * Roles depend only on user.id — deliberately NOT gated on the
+   * profile having loaded (the old profile-wait branch armed a 5s
+   * timer that fabricated patient roles while a slow profile fetch was
+   * still retrying, which is how staff landed in patient onboarding).
+   */
+  const loadRoles = React.useCallback(async (isMounted: () => boolean = () => true) => {
+    if (!userId) return;
+    if (!resolvedRef.current) setLoading(true);
+
+    const MAX_ATTEMPTS = 3;
+    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+      if (attempt > 0) {
+        await new Promise((r) => setTimeout(r, attempt === 1 ? 1000 : 3000));
+        if (!isMounted()) return;
+      }
+      try {
+        const res = await withTimeout(
+          supabase.from('user_roles').select('role').eq('user_id', userId),
+          TIMEOUTS.critical,
+          'fetchRoles'
+        );
+        if (res.error) throw res.error;
+
+        const rows = res.data || [];
+        const roles = expandRawRoles(rows.map((r: any) => String(r.role)));
+        if (!isMounted()) return;
+
+        // Compare before setState: AuthContext creates a fresh profile
+        // object on every fetchProfile (including TOKEN_REFRESHED), so
+        // without this the roles effect refires constantly and re-renders
+        // RoleRedirect / RouteGuard even when nothing actually changed.
+        setAvailableRoles(prev => (sameRoleSet(prev, roles) ? prev : roles));
+
+        // Primary role follows the central priority order (roleConfig).
+        const primaryRole = ROLE_PRIORITY.find(r => roles.includes(r)) || roles[0];
+        setUserRole(prev => (prev === primaryRole ? prev : primaryRole));
+        setCurrentRole(prev => (prev === primaryRole ? prev : primaryRole));
+
+        // Admin level derives ONLY from user_roles (P2-8) — never from
+        // profiles.admin_level, which is a synced display artefact.
+        const newAdminLevel = roles.includes('super_admin')
+          ? 'superadmin'
+          : roles.includes('admin')
+            ? 'admin'
+            : null;
+        setAdminLevel(prev => (prev === newAdminLevel ? prev : newAdminLevel));
+
+        resolvedRef.current = true;
+        setRolesResolved(true);
+        setLoading(false);
+
+        // Baseline only (P1-25): if the server has no role rows for this
+        // user, the client may attempt to record the baseline 'patient'
+        // role — never a role derived from profile/metadata. Real role
+        // grants are admin-only (user_roles INSERT policies) and normally
+        // already exist via the signup trigger, so this is a no-op
+        // safety net, not a grant path.
+        if (rows.length === 0) {
+          supabase.from('user_roles').insert({
+            user_id: userId,
+            role: 'patient' as any,
+          }).then(() => {});
+        }
+        return;
+      } catch (err) {
+        console.warn(`Roles fetch attempt ${attempt + 1}/${MAX_ATTEMPTS} failed:`, err);
+      }
+    }
+
+    // All attempts failed. Do NOT settle a fabricated role set: gates
+    // key on rolesResolved and will wait / offer retry. If a previous
+    // load succeeded, the known-good roles stay in place untouched.
+    if (!isMounted()) return;
+    console.error('Roles fetch failed after retries; leaving roles unresolved.');
+    if (!resolvedRef.current) setLoading(false);
+  }, [userId]);
+
   useEffect(() => {
     let mounted = true;
-    let timeoutId: NodeJS.Timeout;
 
-    const fetchRoles = async () => {
-      // If we have a user but no profile yet, we should stay in loading state
-      // to avoid RouteGuard seeing empty roles and redirecting.
-      // However, we shouldn't hang here forever.
-      if (user && !profile) {
-        setLoading(true);
-
-        // Safety timeout to prevent hanging forever if profile fetch fails
-        timeoutId = setTimeout(() => {
-          if (mounted && !profile && loading) {
-            console.warn('Profile fetch timed out in UserRolesContext, falling back to patient role');
-            setUserRole('patient');
-            setCurrentRole('patient');
-            setAvailableRoles(['patient']);
-            setLoading(false);
-          }
-        }, 5000); // 5 seconds safety timeout
-
-        return;
-      }
-
-      if (user) {
-        setLoading(true);
-        try {
-          // 1. Fetch roles from user_roles table — timed so a stalled
-          // request falls back to profile roles instead of
-          // hanging the route gate forever.
-          let rolesData: any[] | null = null;
-          try {
-            const res = await withTimeout(
-              supabase.from('user_roles').select('role').eq('user_id', user.id),
-              TIMEOUTS.critical,
-              'fetchRoles'
-            );
-            if (!res.error && res.data && res.data.length > 0) {
-              rolesData = res.data;
-            }
-          } catch (rolesErr) {
-            console.warn('Roles fetch timed out, using profile roles:', rolesErr);
-          }
-
-          const rawRoles: string[] = [];
-
-          if (rolesData && rolesData.length > 0) {
-            rolesData.forEach(r => { if (r.role) rawRoles.push(r.role); });
-          }
-
-          // 2. profiles.role is deliberately NOT merged (P2-8): it is a
-          // display/sync artefact, not an authority. user_metadata is
-          // likewise never read — it is user-writable and must never
-          // confer a role (P1-25). If user_roles returned nothing,
-          // expandRawRoles falls back to the 'patient' baseline.
-
-          // 3. Role Expansion for related capabilities (shared helper)
-          const roles = expandRawRoles(rawRoles);
-          // Compare before setState: AuthContext creates a fresh profile
-          // object on every fetchProfile (including TOKEN_REFRESHED), so
-          // without this the roles effect refires constantly and re-renders
-          // RoleRedirect / RouteGuard even when nothing actually changed.
-          setAvailableRoles(prev => (sameRoleSet(prev, roles) ? prev : roles));
-
-          // Primary role follows the central priority order (roleConfig).
-          const primaryRole = ROLE_PRIORITY.find(r => roles.includes(r)) || roles[0];
-
-          setUserRole(prev => (prev === primaryRole ? prev : primaryRole));
-          setCurrentRole(prev => (prev === primaryRole ? prev : primaryRole));
-
-          // Admin level derives ONLY from user_roles (P2-8) — never from
-          // profiles.admin_level, which is a synced display artefact.
-          const newAdminLevel = roles.includes('super_admin')
-            ? 'superadmin'
-            : roles.includes('admin')
-              ? 'admin'
-              : null;
-          setAdminLevel(prev => (prev === newAdminLevel ? prev : newAdminLevel));
-
-          // Baseline only (P1-25): if the server has no role rows for this
-          // user, the client may attempt to record the baseline 'patient'
-          // role — never a role derived from profile/metadata. Real role
-          // grants are admin-only (user_roles INSERT policies) and normally
-          // already exist via the signup trigger, so this is a no-op
-          // safety net, not a grant path.
-          if (!rolesData || rolesData.length === 0) {
-            supabase.from('user_roles').insert({
-              user_id: user.id,
-              role: 'patient' as any,
-            }).then(() => {});
-          }
-        } catch (err) {
-          console.error('Unexpected error in fetchRoles:', err);
-          // Degraded-mode fallback is the baseline 'patient' role only —
-          // profiles.role must not confer roles even here (P2-8).
-          const fallbackRole = 'patient' as UserRole;
-          setAvailableRoles(prev => (sameRoleSet(prev, [fallbackRole]) ? prev : [fallbackRole]));
-          setUserRole(prev => (prev === fallbackRole ? prev : fallbackRole));
-          setCurrentRole(prev => (prev === fallbackRole ? prev : fallbackRole));
-        } finally {
-          setLoading(false);
-        }
-      } else if (!user && !authLoading) {
-        setUserRole(null);
-        setAdminLevel(null);
-        setCurrentRole(null);
-        setAvailableRoles([]);
-        setLoading(false);
-      }
-    };
-
-    fetchRoles();
+    if (userId) {
+      loadRoles(() => mounted);
+    } else if (!authLoading) {
+      resolvedRef.current = false;
+      setUserRole(null);
+      setAdminLevel(null);
+      setCurrentRole(null);
+      setAvailableRoles([]);
+      setRolesResolved(false);
+      setLoading(false);
+    }
 
     return () => {
       mounted = false;
-      if (timeoutId) clearTimeout(timeoutId);
     };
   // NOTE: primitives on purpose — never `profile`/`user` objects (see above).
-  }, [profileRole, profileAdminLevel, userId, authLoading]);
+  }, [profileRole, profileAdminLevel, userId, authLoading, loadRoles]);
 
   const hasRole = (roles: UserRole[]): boolean => {
     return roles.some(role => availableRoles.includes(role));
@@ -291,25 +294,10 @@ export function UserRolesProvider({ children }: { children: React.ReactNode }) {
   };
 
   const refreshRoles = async () => {
-    if (user) {
-      const { data: rolesData } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', user.id);
-
-      if (rolesData && rolesData.length > 0) {
-        // Same single source (user_roles rows — never user_metadata,
-        // never profiles.role; P2-8), same expansion AND same
-        // primary-role selection as the initial fetch — the two can
-        // never disagree.
-        const rawRoles = rolesData.map(r => String(r.role));
-        const roles = expandRawRoles(rawRoles);
-        setAvailableRoles(prev => (sameRoleSet(prev, roles) ? prev : roles));
-        const primaryRole = ROLE_PRIORITY.find(r => roles.includes(r)) || roles[0];
-        setUserRole(prev => (prev === primaryRole ? prev : primaryRole));
-        setCurrentRole(prev => (prev === primaryRole ? prev : primaryRole));
-      }
-    }
+    // Same loader as the initial fetch — same single source (user_roles
+    // rows; P2-8), same retry + never-fabricate contract, same expansion
+    // and primary-role selection. The two paths can never disagree.
+    await loadRoles();
   };
 
   const value = {
@@ -319,6 +307,7 @@ export function UserRolesProvider({ children }: { children: React.ReactNode }) {
     primaryRole: userRole,
     availableRoles,
     loading,
+    rolesResolved,
     hasRole,
     hasAdminLevel,
     isAdmin,

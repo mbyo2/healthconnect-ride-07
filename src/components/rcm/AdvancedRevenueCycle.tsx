@@ -1,15 +1,16 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
   FileText, AlertTriangle, CheckCircle2, XCircle, RefreshCw,
-  Send, TrendingUp, DollarSign, Activity, Search,
+  Send, TrendingUp, Banknote, Activity, Search,
   ChevronRight, CreditCard,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { friendlyErrorMessage } from "@/utils/friendly-error";
+import { NHIMA_CLAIMS_CHANGED_EVENT, notifyNhimaClaimsChanged } from "@/lib/nhimaClaims";
 
 // ─── Claims Pipeline ──────────────────────────────────────────────────────────
 // This surface renders ONLY real rows from public.insurance_claims.
@@ -88,28 +89,40 @@ function ClaimsPipeline({ institutionId }: { institutionId?: string }) {
   const [search, setSearch] = useState("");
   const [selectedClaim, setSelectedClaim] = useState<ClaimRow | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        setLoadError(null);
-        let query = (supabase as any)
-          .from("insurance_claims")
-          .select("*")
-          .order("submitted_at", { ascending: false })
-          .limit(100);
-        if (institutionId) query = query.eq("institution_id", institutionId);
-        const { data, error } = await query;
-        if (error) throw error;
-        setClaims((data || []).map(mapClaim));
-      } catch (e) {
-        console.error("Failed to load claims:", e);
-        setLoadError(friendlyErrorMessage(e, "Could not load claims."));
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const loadClaims = useCallback(async () => {
+    try {
+      setLoading(true);
+      setLoadError(null);
+      let query = (supabase as any)
+        .from("insurance_claims")
+        .select("*")
+        .order("submitted_at", { ascending: false })
+        .limit(100);
+      if (institutionId) query = query.eq("institution_id", institutionId);
+      const { data, error } = await query;
+      if (error) throw error;
+      setClaims((data || []).map(mapClaim));
+    } catch (e) {
+      console.error("Failed to load claims:", e);
+      setLoadError(friendlyErrorMessage(e, "Could not load claims."));
+    } finally {
+      setLoading(false);
+    }
   }, [institutionId]);
+
+  useEffect(() => {
+    loadClaims();
+  }, [loadClaims]);
+
+  // Same-session sync with the NHIMA claims panel mounted on the same
+  // dashboard tab: when a claim is prepared / transitioned / paid
+  // there, refetch instead of showing stale pipeline totals until a
+  // full page reload (round-2 fix, 2026-12-02).
+  useEffect(() => {
+    const onClaimsChanged = () => loadClaims();
+    window.addEventListener(NHIMA_CLAIMS_CHANGED_EVENT, onClaimsChanged);
+    return () => window.removeEventListener(NHIMA_CLAIMS_CHANGED_EVENT, onClaimsChanged);
+  }, [loadClaims]);
 
   const filtered = claims.filter(
     (c) =>
@@ -144,6 +157,7 @@ function ClaimsPipeline({ institutionId }: { institutionId?: string }) {
       if (error) throw error;
 
       setClaims((prev) => prev.map((c) => (c.id === claim.id ? { ...c, status: newStatus } : c)));
+      notifyNhimaClaimsChanged();
 
       if (action === "appeal") toast.success(`Appeal recorded for claim ${claim.claimNumber}.`);
       else if (action === "scrub") toast.success(`Claim ${claim.claimNumber} marked as scrubbed.`);
@@ -165,7 +179,7 @@ function ClaimsPipeline({ institutionId }: { institutionId?: string }) {
       {/* Summary KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
-          { label: "Total Billed", value: `ZMW ${(totalBilled / 1000).toFixed(1)}K`, icon: DollarSign, color: "text-blue-700 dark:text-blue-400" },
+          { label: "Total Billed (ZMW)", value: `ZMW ${(totalBilled / 1000).toFixed(1)}K`, icon: Banknote, color: "text-blue-700 dark:text-blue-400" },
           { label: "Remitted", value: `ZMW ${(totalRemitted / 1000).toFixed(1)}K`, icon: CheckCircle2, color: "text-emerald-700 dark:text-emerald-400" },
           { label: "Denied Claims", value: String(deniedClaims), icon: XCircle, color: "text-red-700 dark:text-red-400" },
           { label: "Collection Rate", value: `${totalBilled > 0 ? ((totalRemitted / totalBilled) * 100).toFixed(1) : 0}%`, icon: TrendingUp, color: "text-amber-700 dark:text-amber-400" },

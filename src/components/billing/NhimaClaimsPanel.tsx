@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -42,6 +42,10 @@ import {
   claimOutstanding,
   diagnosisSourceLabel,
   formatKwacha,
+  NHIMA_CLAIMS_CHANGED_EVENT,
+  notifyNhimaClaimsChanged,
+  remittancePreviewOutstanding,
+  validateRemittanceInput,
   CLAIM_STATUS_LABELS,
   type ClaimStatus,
 } from "@/lib/nhimaClaims";
@@ -137,7 +141,7 @@ const GOLD_BUTTON =
 const NAVY_HEADING = "text-[#003087] dark:text-sky-300";
 
 export const NhimaClaimsPanel: React.FC = () => {
-  const { institutionId } = useInstitutionAffiliation();
+  const { institutionId, loading: affiliationLoading } = useInstitutionAffiliation();
   const [claims, setClaims] = useState<NhimaClaim[]>([]);
   const [bills, setBills] = useState<NhimaBill[]>([]);
   const [facility, setFacility] = useState<{ name: string; code: string | null }>({
@@ -161,6 +165,7 @@ export const NhimaClaimsPanel: React.FC = () => {
     method: "bank_transfer",
     date: format(new Date(), "yyyy-MM-dd"),
   });
+  const [remitError, setRemitError] = useState<string | null>(null);
 
   const fetchAll = useCallback(async () => {
     if (!institutionId) return;
@@ -213,6 +218,27 @@ export const NhimaClaimsPanel: React.FC = () => {
     fetchAll();
   }, [fetchAll]);
 
+  // Keep in step with claim changes made elsewhere on the same page
+  // (the Revenue Cycle pipeline above can also move a claim's status).
+  // Own announcements are suppressed once — the panel already refreshed
+  // itself, and a self-triggered fetchAll would just flicker the lists.
+  const suppressNextChangeEvent = useRef(false);
+  const announceClaimChange = useCallback(() => {
+    suppressNextChangeEvent.current = true;
+    notifyNhimaClaimsChanged();
+  }, []);
+  useEffect(() => {
+    const onClaimsChanged = () => {
+      if (suppressNextChangeEvent.current) {
+        suppressNextChangeEvent.current = false;
+        return;
+      }
+      fetchAll();
+    };
+    window.addEventListener(NHIMA_CLAIMS_CHANGED_EVENT, onClaimsChanged);
+    return () => window.removeEventListener(NHIMA_CLAIMS_CHANGED_EVENT, onClaimsChanged);
+  }, [fetchAll]);
+
   const fetchClaimDetail = useCallback(async (claim: NhimaClaim) => {
     const [linesRes, remitRes, eventsRes] = await Promise.all([
       (supabase as any)
@@ -237,6 +263,7 @@ export const NhimaClaimsPanel: React.FC = () => {
     setDiagCodes(claim.diagnosis_codes || []);
     setDiagText(claim.diagnosis_text || "");
     setRejectReason("");
+    setRemitError(null);
     setRemit({
       amount: "",
       reference: "",
@@ -251,7 +278,9 @@ export const NhimaClaimsPanel: React.FC = () => {
   };
 
   const refreshSelected = async (claimId: string) => {
-    await fetchAll();
+    // One parallel wave, not the old serial chain (fetchAll → claim →
+    // detail ≈ 3 sequential round trips behind a spinner after every
+    // action). The fresh claim row is patched into the list in place.
     const { data } = await supabase
       .from("insurance_claims")
       .select("*")
@@ -260,6 +289,7 @@ export const NhimaClaimsPanel: React.FC = () => {
     if (data) {
       const fresh = data as unknown as NhimaClaim;
       setSelected(fresh);
+      setClaims((prev) => prev.map((c) => (c.id === claimId ? fresh : c)));
       await fetchClaimDetail(fresh);
     }
   };
@@ -276,8 +306,12 @@ export const NhimaClaimsPanel: React.FC = () => {
           ? "This claim was already prepared — opened below."
           : "Claim prepared from the bill. Check the lines, add diagnosis codes, then submit.",
       );
-      await fetchAll();
-      if (data?.claim?.id) await openClaim(data.claim as NhimaClaim);
+      announceClaimChange();
+      if (data?.claim?.id) {
+        const claim = data.claim as NhimaClaim;
+        setClaims((prev) => [claim, ...prev.filter((c) => c.id !== claim.id)]);
+        await openClaim(claim);
+      }
     } catch (err) {
       toast.error(friendlyErrorMessage(err, "The claim could not be prepared. Please try again."));
     } finally {
@@ -332,6 +366,7 @@ export const NhimaClaimsPanel: React.FC = () => {
       });
       if (error) throw error;
       toast.success(`Claim marked as ${CLAIM_STATUS_LABELS[to].toLowerCase()}.`);
+      announceClaimChange();
       await refreshSelected(selected.id);
     } catch (err) {
       toast.error(friendlyErrorMessage(err, "The claim status could not be changed."));
@@ -342,20 +377,34 @@ export const NhimaClaimsPanel: React.FC = () => {
 
   const handleRemittance = async () => {
     if (!selected) return;
+    // Validate BEFORE the server round trip: the RPC requires a
+    // remittance reference and a positive amount, and a blank reference
+    // previously spun for ~30s and appeared to do nothing. The problem
+    // is shown in place AND as a toast — never a silent no-op.
+    const problem = validateRemittanceInput(remit);
+    if (problem) {
+      setRemitError(problem);
+      toast.error(problem);
+      return;
+    }
+    setRemitError(null);
     setBusy("remit");
     try {
       const { error } = await (supabase as any).rpc("record_claim_remittance", {
         p_claim_id: selected.id,
         p_amount: Number(remit.amount),
-        p_reference: remit.reference,
+        p_reference: remit.reference.trim(),
         p_payment_method: remit.method,
         p_payment_date: remit.date,
       });
       if (error) throw error;
       toast.success("Payment recorded against this claim.");
+      announceClaimChange();
       await refreshSelected(selected.id);
     } catch (err) {
-      toast.error(friendlyErrorMessage(err, "The payment could not be recorded."));
+      const message = friendlyErrorMessage(err, "The payment could not be recorded.");
+      setRemitError(message);
+      toast.error(message);
     } finally {
       setBusy(null);
     }
@@ -409,15 +458,32 @@ export const NhimaClaimsPanel: React.FC = () => {
   };
 
   if (!institutionId) {
+    // State-aware copy: while the workspace link is still resolving we
+    // say so — the old unconditional "once your facility is linked"
+    // line also flashed for linked facilities during that window.
     return (
       <div className="p-8 text-center text-xs text-muted-foreground bg-card rounded-2xl border border-border">
-        NHIMA claims appear here once your facility is linked.
+        {affiliationLoading ? (
+          <span className="inline-flex items-center gap-2">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading your facility's
+            NHIMA claims…
+          </span>
+        ) : (
+          "This account isn't linked to a facility workspace yet. NHIMA claims " +
+          "for your facility will appear here once you open its workspace."
+        )}
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
+      {facility.name && (
+        <p className="text-xs text-muted-foreground">
+          NHIMA claims for <span className="font-semibold text-foreground">{facility.name}</span>
+          {facility.code ? ` · Facility code ${facility.code}` : ""}
+        </p>
+      )}
       {/* Summary — money is the hero */}
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3">
         {[
@@ -703,6 +769,28 @@ export const NhimaClaimsPanel: React.FC = () => {
                 ) : null}
               </div>
 
+              {/* Diagnosis codes — read-only once the claim has moved
+                  past draft/submitted. Codes stay visible on the detail
+                  for EVERY status (round-2 fix: on a Paid claim they
+                  previously only survived in the history lines). */}
+              {selected.status !== "draft" &&
+                selected.status !== "submitted" &&
+                (selected.diagnosis_codes?.length ?? 0) > 0 && (
+                  <div>
+                    <Label className="text-xs font-bold">Diagnosis codes (ICD-10)</Label>
+                    <p className="text-[11px] text-muted-foreground mb-2">
+                      The codes this claim was submitted with.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {selected.diagnosis_codes!.map((code) => (
+                        <Badge key={code} variant="secondary">
+                          {code}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
               {/* Diagnosis codes — create inline when missing */}
               {(selected.status === "draft" || selected.status === "submitted") && (
                 <div>
@@ -821,19 +909,32 @@ export const NhimaClaimsPanel: React.FC = () => {
                         min="0"
                         step="0.01"
                         value={remit.amount}
-                        onChange={(e) => setRemit({ ...remit, amount: e.target.value })}
+                        onChange={(e) => {
+                          setRemit({ ...remit, amount: e.target.value });
+                          setRemitError(null);
+                        }}
                         placeholder="0.00"
                         className="h-9 text-xs"
                       />
                     </div>
                     <div>
-                      <Label className="text-[11px]">Remittance advice reference</Label>
+                      <Label className="text-[11px]">
+                        Remittance advice reference (required)
+                      </Label>
                       <Input
                         value={remit.reference}
-                        onChange={(e) => setRemit({ ...remit, reference: e.target.value })}
+                        onChange={(e) => {
+                          setRemit({ ...remit, reference: e.target.value });
+                          setRemitError(null);
+                        }}
                         placeholder="e.g. NHIMA-REM-2026-1187"
                         className="h-9 text-xs"
+                        aria-invalid={!!remitError}
                       />
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Every payment needs its remittance reference so it can
+                        be traced later.
+                      </p>
                     </div>
                     <div>
                       <Label className="text-[11px]">Paid by</Label>
@@ -861,6 +962,11 @@ export const NhimaClaimsPanel: React.FC = () => {
                       />
                     </div>
                   </div>
+                  {remitError && (
+                    <p role="alert" className="text-[11px] font-semibold text-destructive">
+                      {remitError}
+                    </p>
+                  )}
                   <Button
                     size="sm"
                     className={GOLD_BUTTON}
@@ -876,7 +982,7 @@ export const NhimaClaimsPanel: React.FC = () => {
                   </Button>
                   <p className="text-[11px] text-muted-foreground flex items-center gap-1">
                     <Clock className="h-3 w-3" /> Still owed after this payment:{" "}
-                    {formatKwacha(claimOutstanding(selected))}
+                    {formatKwacha(remittancePreviewOutstanding(selected, remit.amount))}
                   </p>
                 </div>
               )}
