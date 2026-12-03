@@ -31,6 +31,8 @@ import {
   portalBaseFor,
   round2,
   zraPaymentTypeCode,
+  zraRefundReason,
+  ZRA_PERMANENT_CODES,
   ZraError,
   type ZraSalesLine,
 } from "../_shared/zra.ts";
@@ -500,6 +502,16 @@ async function processSubmission(
       }
       const nowIso = new Date().toISOString();
       const isCredit = sub.kind === "credit_note";
+      // Credit-note reason (spec 6.15, class 32): map the reason the
+      // refund flow captured (fiscal_submissions.refund_reason, set
+      // from refund_billing_invoice's p_reason by the queue trigger)
+      // to its spec code; the brief travels in remark /
+      // invcAdjustReason. Plain refunds carry 07 "Other" — never the
+      // old hardcoded 06, which the current spec defines as
+      // "Excess supplies".
+      const refundReason = isCredit
+        ? zraRefundReason((sub as any).refund_reason)
+        : null;
       payload = buildSalesPayload({
         tpin: settings.tpin,
         bhfId: settings.bhf_id || "000",
@@ -514,7 +526,9 @@ async function processSubmission(
         cfmDt: isCredit
           ? lusakaDateTime(nowIso)
           : lusakaDateTime(lastPayment?.payment_date || invoice.updated_at),
-        rfdRsnCd: isCredit ? "06" : null,
+        rfdRsnCd: isCredit ? refundReason!.code : null,
+        remark: isCredit ? refundReason!.brief : undefined,
+        invcAdjustReason: isCredit ? refundReason!.brief : undefined,
         rfdDt: isCredit ? lusakaDateTime(nowIso) : null,
         currency: "ZMW",
         exchangeRt: "1",
@@ -624,8 +638,7 @@ async function processSubmission(
       response_payload: envelope as unknown as Record<string, unknown>,
     }).eq("id", sub.id);
     await logOp(opType, "error", payload, envelope, msg);
-    const permanent = ["884", "901", "903", "910", "930", "931", "932", "934", "935"]
-      .includes(envelope.resultCd);
+    const permanent = ZRA_PERMANENT_CODES.has(envelope.resultCd);
     return failSubmission(admin, sub, msg, !permanent);
   }
 

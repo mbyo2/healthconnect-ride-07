@@ -16,6 +16,8 @@ import {
   plainResultMessage,
   splitTaxInclusive,
   zraPaymentTypeCode,
+  zraRefundReason,
+  ZRA_PERMANENT_CODES,
   ZraError,
   type ZraSalesInvoice,
   type ZraSalesLine,
@@ -219,13 +221,20 @@ describe("multi-band invoices", () => {
 
 describe("credit notes", () => {
   it("reference the original receipt number and device", () => {
+    // Reason threaded the way zra-declare does it: the refund flow's
+    // text ("Duplicated invoice") maps to its spec code (05) and the
+    // brief travels in remark / invcAdjustReason (spec 6.15 + the
+    // spec's own credit-note sample).
+    const reason = zraRefundReason("Duplicated invoice");
     const payload = buildSalesPayload(saleInvoice(
       [line(100, [{ band: "A", rate: 16 }])],
       {
         rcptTyCd: "R",
         orgInvcNo: 101,
         orgSdcId: "SDC0010000553",
-        rfdRsnCd: "06",
+        rfdRsnCd: reason.code,
+        remark: reason.brief,
+        invcAdjustReason: reason.brief,
         rfdDt: "20261120120000",
         cisInvcNo: "INV/2026/0001R1",
       },
@@ -233,7 +242,9 @@ describe("credit notes", () => {
     expect(payload.rcptTyCd).toBe("R");
     expect(payload.orgInvcNo).toBe(101);
     expect(payload.orgSdcId).toBe("SDC0010000553");
-    expect(payload.rfdRsnCd).toBe("06");
+    expect(payload.rfdRsnCd).toBe("05");
+    expect(payload.remark).toBe("Duplicated invoice");
+    expect(payload.invcAdjustReason).toBe("Duplicated invoice");
     expect(payload.rfdDt).toBe("20261120120000");
   });
 
@@ -327,5 +338,60 @@ describe("items, codes and queue behaviour", () => {
     expect(zraPaymentTypeCode("cheque")).toBe("04");
     expect(zraPaymentTypeCode("insurance")).toBe("07");
     expect(zraPaymentTypeCode(null)).toBe("01");
+  });
+});
+
+describe("spec-version fixes (Sep 2026 spec, 2026-12-03)", () => {
+  it("sends prchrAcptcYn N on ordinary sales and credit notes", () => {
+    // Every ordinary-sale sample in the current specification sends
+    // "N"; "Y" belongs to purchase-acceptance contexts only.
+    const sale = buildSalesPayload(saleInvoice([
+      line(100, [{ band: "A", rate: 16 }]),
+    ])) as any;
+    expect(sale.prchrAcptcYn).toBe("N");
+    const note = buildSalesPayload(saleInvoice(
+      [line(100, [{ band: "A", rate: 16 }])],
+      { rcptTyCd: "R", orgInvcNo: 101, orgSdcId: "SDC0010000553", rfdRsnCd: "07" },
+    )) as any;
+    expect(note.prchrAcptcYn).toBe("N");
+  });
+
+  it("maps refund reasons onto the current class-32 codes (spec 6.15)", () => {
+    expect(zraRefundReason("Wrong product supplied").code).toBe("01");
+    expect(zraRefundReason("Patient was overcharged").code).toBe("02");
+    expect(zraRefundReason("Wrong price on the invoice").code).toBe("02");
+    expect(zraRefundReason("Goods arrived damaged").code).toBe("03");
+    expect(zraRefundReason("Wrong patient invoiced").code).toBe("04");
+    expect(zraRefundReason("Duplicated invoice").code).toBe("05");
+    expect(zraRefundReason("Excess supplies delivered").code).toBe("06");
+  });
+
+  it("carries a plain refund as 07 Other with the reason in brief — never 06", () => {
+    // 06 in the current spec is "Excess supplies", NOT a refund.
+    const plain = zraRefundReason("Patient requested a refund");
+    expect(plain.code).toBe("07");
+    expect(plain.brief).toBe("Patient requested a refund");
+    const none = zraRefundReason(null);
+    expect(none.code).toBe("07");
+    expect(none.brief).toBe("Refund");
+    expect(zraRefundReason("").code).toBe("07");
+  });
+
+  it("explains the current-spec response codes in plain language", () => {
+    for (const cd of ["801", "802", "803", "804", "805", "834", "836", "838", "913", "924"]) {
+      const msg = plainResultMessage(cd, "");
+      expect(msg).not.toContain(`(code ${cd})`);
+      expect(msg.length).toBeGreaterThan(10);
+    }
+    expect(plainResultMessage("924", "")).toContain("already holds an invoice");
+    expect(plainResultMessage("838", "")).toContain("retried automatically");
+  });
+
+  it("classifies the new codes for retry: 834/913/924 permanent, 836/838 retryable", () => {
+    expect(ZRA_PERMANENT_CODES.has("834")).toBe(true);
+    expect(ZRA_PERMANENT_CODES.has("913")).toBe(true);
+    expect(ZRA_PERMANENT_CODES.has("924")).toBe(true);
+    expect(ZRA_PERMANENT_CODES.has("836")).toBe(false);
+    expect(ZRA_PERMANENT_CODES.has("838")).toBe(false);
   });
 });

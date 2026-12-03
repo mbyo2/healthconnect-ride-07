@@ -58,11 +58,21 @@ const BAND_BY_SUFFIX: Record<string, string> = Object.fromEntries(
 
 export const ZRA_SUCCESS_CODE = "000";
 
-// Spec section 6.13 response codes -> plain-language explanations.
+// Spec section 6.13 response codes -> plain-language explanations
+// (current specification, Sep 2026 — includes the 801-805, 834, 836,
+// 838, 913 and 924 codes added in that revision).
 // These strings are shown to institution staff; never show raw codes.
 export const ZRA_RESULT_MESSAGES: Record<string, string> = {
   "000": "Accepted by ZRA.",
   "001": "ZRA has no matching record for this request.",
+  "801": "ZRA has no earlier declaration data to send again.",
+  "802": "ZRA has not transferred this data yet. The declaration will be retried automatically.",
+  "803": "ZRA confirmed the data transfer is complete.",
+  "804": "ZRA has no data to include in this report.",
+  "805": "ZRA is holding earlier declaration data that can be sent again.",
+  "834": "ZRA refused the declaration because its sale and receipt type combination is not allowed. Please contact your system administrator.",
+  "836": "The declaration sequence at ZRA has changed. The declaration will be retried automatically once the controller has refreshed its sequence from ZRA.",
+  "838": "The ZRA controller could not connect to ZRA's service. The declaration will be retried automatically.",
   "884": "The customer TPIN was rejected by ZRA. Check the customer's TPIN and try again.",
   "891": "The request could not be built. Please contact your system administrator.",
   "892": "The request could not be built. Please contact your system administrator.",
@@ -78,8 +88,10 @@ export const ZRA_RESULT_MESSAGES: Record<string, string> = {
   "910": "ZRA rejected the declaration data. Check the invoice details (items, tax bands and amounts) and try again.",
   "911": "The request sent to ZRA was incomplete.",
   "912": "The request sent to ZRA used a wrong method.",
+  "913": "ZRA rejected one of the coded values in the declaration. Check the invoice details (items, tax bands and codes) and try again.",
   "921": "ZRA cannot accept this sales declaration yet.",
   "922": "ZRA needs the sales data before the sales invoice data.",
+  "924": "ZRA already holds an invoice with this invoice number. It may already have been declared — check the original declaration before retrying.",
   "930": "ZRA could not find the original invoice. Check that the original invoice was declared and that its ZRA receipt number is stored.",
   "931": "The credit note amount is greater than the original invoice amount for an item.",
   "932": "An item on the credit note does not exist on the original invoice.",
@@ -95,9 +107,15 @@ export const ZRA_RESULT_MESSAGES: Record<string, string> = {
 };
 
 // Codes where retrying the identical payload can never succeed on its
-// own (the cause is master data the institution must fix).
+// own (the cause is master data the institution must fix, a payload
+// defect, or — 924 — an invoice ZRA already holds, where a retry would
+// only collide again). 836 (sequences altered) and 838 (ZRA API
+// connection not established) are deliberately NOT permanent: the
+// controller resolves both itself (sequence refresh / reconnection),
+// so a later retry can succeed.
 export const ZRA_PERMANENT_CODES = new Set([
-  "884", "901", "903", "910", "930", "931", "932", "934", "935",
+  "834", "884", "901", "903", "910", "913", "924", "930", "931", "932",
+  "934", "935",
 ]);
 
 export class ZraError extends Error {
@@ -105,6 +123,57 @@ export class ZraError extends Error {
     super(message);
     this.name = "ZraError";
   }
+}
+
+// Spec section 6.15 (code class 32) — credit-note (refund) reason
+// codes, CURRENT specification (Sep 2026). Seven codes only. NOTE:
+// 06 is "Excess supplies" in the current table — an earlier spec-era
+// digest read it as "Refund", which mis-described every credit note
+// declared with the old hardcoded value.
+export const ZRA_REFUND_REASON_CODES: Record<string, string> = {
+  "01": "Wrong product(s)",
+  "02": "Wrong price",
+  "03": "Damaged Goods",
+  "04": "Wrong Customer Invoiced",
+  "05": "Duplicated invoice",
+  "06": "Excess supplies",
+  "07": "Other",
+};
+
+/** Map the refund reason captured by our refund flow (free text from
+ *  refund_billing_invoice) onto the spec's class-32 code. A reason
+ *  naming a specific cause maps to that cause's code; a plain refund
+ *  (or no reason at all) carries 07 "Other", with the reason itself
+ *  as the brief the spec asks for ("Provide other reason in brief") —
+ *  the caller puts the brief into remark / invcAdjustReason, exactly
+ *  as the spec's own credit-note sample does. */
+export function zraRefundReason(
+  reasonText?: string | null,
+): { code: string; brief: string } {
+  const brief = String(reasonText || "").trim().slice(0, 400);
+  const t = brief.toLowerCase();
+  const has = (...words: string[]) => words.some((w) => t.includes(w));
+  let code = "07";
+  if (has("duplicat", "double bill", "billed twice", "charged twice")) {
+    code = "05";
+  } else if (has("wrong customer", "wrong patient", "wrong person")) {
+    code = "04";
+  } else if (has("damag")) {
+    code = "03";
+  } else if (has("excess suppl")) {
+    code = "06";
+  } else if (
+    has("wrong price", "incorrect price", "overcharg", "wrong amount",
+      "incorrect amount")
+  ) {
+    code = "02";
+  } else if (
+    has("wrong product", "wrong service", "wrong item", "incorrect item",
+      "incorrect service")
+  ) {
+    code = "01";
+  }
+  return { code, brief: brief || "Refund" };
 }
 
 // ---------------------------------------------------------------------------
@@ -466,6 +535,7 @@ export interface ZraSalesInvoice {
   lpoNumber?: string | null;
   rfdRsnCd?: string | null;
   rfdDt?: string | null;
+  invcAdjustReason?: string | null;
   remark?: string;
   regrId?: string;
   regrNm?: string;
@@ -536,7 +606,11 @@ export function buildSalesPayload(inv: ZraSalesInvoice): Record<string, unknown>
     cashDcRt: 0,
     cashDcAmt: 0,
     totAmt: round2(totAmt),
-    prchrAcptcYn: "Y",
+    // Spec: every ordinary-sale sample in the current specification
+    // sends "N" — "Y" marks a sale the buyer has purchase-accepted
+    // (purchase-acceptance contexts only). Doc'O Clock's declarations
+    // are ordinary sales and credit/debit notes, so this is "N".
+    prchrAcptcYn: "N",
     remark: (inv.remark || "").slice(0, 400),
     regrId: inv.regrId || "dococlock",
     regrNm: inv.regrNm || "Doc'O Clock",
@@ -548,7 +622,10 @@ export function buildSalesPayload(inv: ZraSalesInvoice): Record<string, unknown>
     exchangeRt: String(inv.exchangeRt || "1"),
     destnCountryCd: inv.destnCountryCd || "ZM",
     dbtRsnCd: "",
-    invcAdjustReason: "",
+    // The brief behind a credit/debit note's reason code (spec: for
+    // credit-note code 07 the reason is provided "in brief" here and
+    // in remark, as in the spec's own credit-note sample).
+    invcAdjustReason: (inv.invcAdjustReason || "").slice(0, 400),
     itemList: items,
   });
   if (rcptTy === "R" || rcptTy === "D") {
