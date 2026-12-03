@@ -45,7 +45,10 @@ export function OfflineIndicator() {
   if (isOnline) return null;
 
   return (
-    <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-destructive text-destructive-foreground px-4 py-2 rounded-full shadow-lg text-sm font-medium animate-in slide-in-from-bottom duration-300">
+    // On phone/tablet the bottom chrome is in flow and ~150px tall
+    // (round 2, 2026-12-03), so the toast docks above it at
+    // bottom-[10.5rem]; on desktop bottom-20 still applies.
+    <div className="fixed bottom-[10.5rem] min-[1025px]:bottom-20 left-1/2 -translate-x-1/2 z-50 bg-destructive text-destructive-foreground px-4 py-2 rounded-full shadow-lg text-sm font-medium animate-in slide-in-from-bottom duration-300">
       You're offline
     </div>
   );

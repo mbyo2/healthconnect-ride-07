@@ -5,11 +5,24 @@ import { MedGemmaChat } from '@/components/MedGemmaChat';
 import { cn } from '@/lib/utils';
 
 /**
- * Floating Doc O Clock AI chat — available on every page of the app.
- * WhatsApp-style: floating button opens a chat panel with full message text.
+ * Doc O Clock AI chat — available on every page of the app.
+ * WhatsApp-style: a launcher opens a chat panel with full message text.
  * Hidden on /ai-diagnostics (the full-page chat already lives there).
+ *
+ * Launcher placement (round 2, 2026-12-03 — the CEO's bar: a floating
+ * button parked over content counts as hidden content):
+ *  - "docked": in-flow button in MobileLayout's bottom-chrome row
+ *    (mobile/tablet). Occupies layout space; covers nothing, ever.
+ *  - "header": icon button in DesktopNav's action cluster (desktop).
+ *  - "floating": the legacy fixed corner button — no live mount uses it
+ *    any more; kept only so the component's default stays safe if it is
+ *    ever rendered outside the shell.
  */
-export const FloatingAIChat = () => {
+export const FloatingAIChat = ({
+  variant = "floating",
+}: {
+  variant?: "floating" | "docked" | "header";
+}) => {
   const [open, setOpen] = useState(false);
   const location = useLocation();
 
@@ -19,29 +32,31 @@ export const FloatingAIChat = () => {
 
   return (
     <>
-      {/* Floating button */}
+      {/* Launcher button */}
       {!open && (
         <button
           onClick={() => setOpen(true)}
           aria-label="Open Doc O Clock AI chat"
           className={cn(
-            // Bottom-chrome stack (2026-12-03): on phone/tablet the button
-            // docks directly above the floating BottomNav (bottom-24 =
-            // nav ~88px + gap) instead of hovering mid-screen at bottom-40
-            // over menus and content; the accessibility button takes the
-            // bottom-left corner so the two never stack on one column.
-            // Desktop (>1024px, no bottom nav) keeps the corner dock.
-            'fixed z-50 right-4 bottom-24 min-[1025px]:right-6 min-[1025px]:bottom-6',
-            'h-14 w-14 rounded-full bg-primary text-primary-foreground',
-            'flex items-center justify-center shadow-xl',
+            variant === "floating" &&
+              'fixed z-50 right-4 bottom-24 min-[1025px]:right-6 min-[1025px]:bottom-6 h-14 w-14 shadow-xl',
+            variant === "docked" &&
+              'relative h-14 w-14 shadow-lg',
+            variant === "header" &&
+              'relative h-10 w-10 rounded-pill text-white hover:bg-white/10 hover:text-white',
+            variant !== "header" && 'rounded-full bg-primary text-primary-foreground',
+            'flex items-center justify-center',
             'hover:scale-105 active:scale-95 transition-transform',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2'
           )}
         >
-          <Bot className="h-7 w-7" />
-          <span className="absolute -top-1 -right-1 flex h-4 w-4">
+          <Bot className={variant === "header" ? "h-5 w-5" : "h-7 w-7"} />
+          <span className={cn(
+            "absolute flex",
+            variant === "header" ? "-top-0.5 -right-0.5 h-3 w-3" : "-top-1 -right-1 h-4 w-4"
+          )}>
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-4 w-4 bg-green-500 border-2 border-white" />
+            <span className="relative inline-flex rounded-full h-full w-full bg-green-500 border-2 border-white" />
           </span>
         </button>
       )}
@@ -53,8 +68,14 @@ export const FloatingAIChat = () => {
           aria-label="Doc O Clock AI chat"
           className={cn(
             'fixed z-50 bg-background border shadow-2xl flex flex-col overflow-hidden',
-            // Mobile/tablet: near-full-screen sheet above the bottom nav
-            'inset-x-3 bottom-24 top-20 rounded-2xl',
+            // Mobile/tablet: near-full-screen sheet above the bottom
+            // chrome. In the docked shell the chrome is IN FLOW and
+            // ~150px tall (launcher row + BottomNav), so the sheet's
+            // bottom edge clears it at bottom-[10rem]; the legacy
+            // floating shell cleared the floating nav at bottom-24.
+            variant === "docked"
+              ? 'inset-x-3 bottom-[10rem] top-20 rounded-2xl'
+              : 'inset-x-3 bottom-24 top-20 rounded-2xl',
             // Desktop (>1024px only — the sm: card geometry put the panel
             // at bottom-8 on tablets where the BottomNav still exists):
             // floating card bottom-right

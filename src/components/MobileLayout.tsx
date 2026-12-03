@@ -67,8 +67,10 @@ export const MobileLayout = ({ children, isLoading }: MobileLayoutProps) => {
           </main>
           <OfflineBanner />
           <OfflineIndicator />
-          <AccessibilityMenu />
-          {isAuthenticated && <FloatingAIChat />}
+          {/* Accessibility + AI launchers live in DesktopNav's action
+              cluster (in-flow chrome) — no floating buttons on desktop
+              either (round 2, 2026-12-03: a fixed launcher always sits
+              on top of SOME content at SOME scroll position). */}
         </div>
       </SidebarProvider>
     );
@@ -76,13 +78,25 @@ export const MobileLayout = ({ children, isLoading }: MobileLayoutProps) => {
 
   return (
     // Mobile scroll context: the fixed h-16 Header overlays this <main>,
-    // so page-level sticky bars dock at 4.5rem (below the header + 8px
-    // clearance). Bottom padding pb-40 guarantees the last content can
-    // always scroll clear of the floating BottomNav + FAB stack
-    // (CEO phone report 2026-11-11: content hidden behind them).
+    // so page-level sticky bars dock at 0.5rem BELOW the content-box
+    // origin — the effective on-screen dock is main's pt-16 (64px, the
+    // header height) + 0.5rem clearance = 72px. The var must NOT carry
+    // the header height itself: sticky insets resolve against the scroll
+    // container's content box (below its padding), so the old 4.5rem
+    // value docked bars at 136px and displaced every .doc-page-header
+    // 48px DOWN over the first content row at rest (round 2, 2026-12-03:
+    // the admin tab bar's Overview row clipped in half on the CEO's
+    // phone; A/B-proven in the full-page harness).
+    // Bottom chrome is IN FLOW below <main> (launcher row + BottomNav):
+    // <main>'s box physically ends above it, so no content can ever be
+    // hidden underneath it on any page — the pb-40 era of reserving
+    // scroll-tail space for a floating nav is over; pb-20 is just a
+    // comfortable end-of-page tail. The shell is exactly the visual
+    // viewport tall (.doc-mobile-shell) so the in-flow chrome is always
+    // reachable.
     <div
-      className="flex flex-col min-h-screen bg-background"
-      style={{ "--doc-sticky-top": "4.5rem" } as CSSProperties}
+      className="doc-mobile-shell flex flex-col bg-background"
+      style={{ "--doc-sticky-top": "0.5rem" } as CSSProperties}
     >
       <Header />
       <main
@@ -90,7 +104,7 @@ export const MobileLayout = ({ children, isLoading }: MobileLayoutProps) => {
         role="main"
         className={cn(
           "flex-1 pt-16 overflow-y-auto overflow-x-hidden scroll-pt-[11rem]",
-          isAuthenticated ? "pb-40" : "pb-6",
+          isAuthenticated ? "pb-20" : "pb-6",
           "min-h-0"
         )}
       >
@@ -98,11 +112,20 @@ export const MobileLayout = ({ children, isLoading }: MobileLayoutProps) => {
           {children}
         </div>
       </main>
-      {isAuthenticated && <BottomNav />}
+      {/* In-flow bottom chrome: accessibility (left) + AI chat (right)
+          launchers on their own row, BottomNav beneath. Nothing here is
+          position:fixed, so nothing can cover page content — the CEO's
+          bar (round 2): a floating button parked over content counts as
+          hidden content. */}
+      <div className="relative z-40 shrink-0">
+        <div className="mx-auto flex w-full max-w-content items-end justify-between px-4 sm:px-6 pt-1.5 pb-1">
+          <AccessibilityMenu variant="docked" />
+          {isAuthenticated ? <FloatingAIChat variant="docked" /> : <span aria-hidden="true" />}
+        </div>
+        {isAuthenticated && <BottomNav />}
+      </div>
       <OfflineBanner />
       <OfflineIndicator />
-      <AccessibilityMenu />
-      {isAuthenticated && <FloatingAIChat />}
     </div>
   );
 }

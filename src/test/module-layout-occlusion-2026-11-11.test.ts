@@ -14,8 +14,17 @@ import { resolve } from "path";
 // wrapper's py-6/8 (24/32px) — ABOVE the 72px threshold — so sticky
 // displaced the bar DOWN 40–48px over the first content row at rest,
 // permanently. The dock is now shell-driven via --doc-sticky-top
-// (MobileLayout: 4.5rem under the fixed mobile header, 0px in the
-// desktop main whose scrollport already starts below DesktopNav).
+// (MobileLayout: 0px in the desktop main whose scrollport already
+// starts below DesktopNav).
+//
+// ROUND 2 (2026-12-03): the mobile value was 4.5rem and carried the
+// IDENTICAL trap — sticky insets resolve against the scroll container's
+// content-box origin (below <main>'s pt-16), so 4.5rem docked mobile
+// bars at 136px while their natural position is 88px, displacing them
+// 48px down over the first tab row (CEO screenshot: Overview/Users/
+// Roles clipped in half). The mobile var is now the 0.5rem CLEARANCE
+// only (effective dock = 64 + 8 = 72px on screen). And the bottom nav
+// is in flow, so <main> needs no scroll-tail clearance for it at all.
 const read = (rel: string) => readFileSync(resolve(__dirname, rel), "utf8");
 
 const css = read("../index.css");
@@ -32,9 +41,10 @@ describe("occlusion fix: the sticky dock is shell-driven, never hard-coded", () 
     expect(css).not.toContain("top-[4.5rem]");
   });
 
-  it("MobileLayout sets the dock per scroll context (mobile 4.5rem / desktop 0px)", () => {
-    expect(mobileLayout).toContain('"--doc-sticky-top": "4.5rem"');
+  it("MobileLayout sets the dock per scroll context (mobile 0.5rem clearance / desktop 0px)", () => {
+    expect(mobileLayout).toContain('"--doc-sticky-top": "0.5rem"');
     expect(mobileLayout).toContain('"--doc-sticky-top": "0px"');
+    expect(mobileLayout).not.toContain('"--doc-sticky-top": "4.5rem"');
   });
 
   it("no page-level sticky bar hard-codes the old 4.5rem dock", () => {
@@ -55,8 +65,8 @@ describe("occlusion fix: the sticky dock is shell-driven, never hard-coded", () 
 });
 
 describe("chrome clearance: bottoms and anchored sections never hide", () => {
-  it("mobile main carries pb-40 so the last content clears the floating nav + FABs", () => {
-    expect(mobileLayout).toContain('isAuthenticated ? "pb-40" : "pb-6"');
+  it("mobile main carries pb-20 as an end-of-page tail — the BottomNav is in flow, nothing to clear", () => {
+    expect(mobileLayout).toContain('isAuthenticated ? "pb-20" : "pb-6"');
   });
 
   it("both scroll containers carry scroll-padding so jumped-to sections land below the docked bars", () => {

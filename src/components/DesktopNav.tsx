@@ -18,6 +18,8 @@ import { DesktopUserMenu } from "@/components/navigation/DesktopUserMenu";
 import { InstitutionSwitcher } from "@/components/InstitutionSwitcher";
 import { AppLogo } from "@/components/ui/AppLogo";
 import { NotificationBell } from "@/components/NotificationBell";
+import { AccessibilityMenu } from "@/components/AccessibilityMenu";
+import { FloatingAIChat } from "@/components/FloatingAIChat";
 import { useUserRoles } from "@/context/UserRolesContext";
 import { useInstitutionAffiliation } from "@/hooks/useInstitutionAffiliation";
 import { hasRoutePermission } from "@/utils/rolePermissions";
@@ -405,6 +407,12 @@ export function DesktopNav() {
               way to switch workspace at all (proven 2026-11-24). */}
           {isAuthenticated && <InstitutionSwitcher />}
           {isAuthenticated && <NotificationBell className="text-white hover:bg-white/10 hover:text-white" />}
+
+          {/* Accessibility + AI launchers — in-flow chrome (round 2,
+              2026-12-03): they used to float over the page's bottom
+              corners; in this cluster they can never cover content. */}
+          <AccessibilityMenu variant="header" />
+          {isAuthenticated && <FloatingAIChat variant="header" />}
 
           {isAuthenticated && user ? (
             <DesktopUserMenu user={user} profile={profile} onLogout={handleLogout} />

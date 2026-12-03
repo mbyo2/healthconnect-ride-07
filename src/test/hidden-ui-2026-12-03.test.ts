@@ -14,11 +14,21 @@ import { resolve } from "path";
 //     rounded-[24px] pale track, every tab visible.
 //  2. Fixed grid tab lists squeeze long labels into ~64-107px cells on
 //     phones; below sm they become the same wrapped rounded track.
-//  3. The bottom chrome stack has ONE geometry: BottomNav (top edge
-//     ~88px) → AI button bottom-right at bottom-24 → accessibility
-//     button bottom-LEFT at bottom-24 → PWA banner above the stack.
-//     Desktop geometry (>1024px, where no BottomNav exists) is gated
-//     at min-[1025px], never sm: (tablets still have the BottomNav).
+//  3. (Round 1) The bottom chrome stack has ONE geometry: BottomNav
+//     (top edge ~88px) → AI button bottom-right at bottom-24 →
+//     accessibility button bottom-LEFT at bottom-24 → PWA banner above
+//     the stack. Desktop geometry (>1024px) gated at min-[1025px].
+//  4. (Round 2 — CEO screenshot on the NEW build, same morning) The
+//     first tab ROW was still clipped VERTICALLY: .doc-page-header is
+//     sticky with top: var(--doc-sticky-top), and sticky insets resolve
+//     against the scroll container's CONTENT-box origin (below <main>'s
+//     pt-16), so the mobile var of 4.5rem docked the bar at 136px while
+//     its natural position is 88px — a sticky bar whose natural position
+//     is above its dock line is displaced DOWN over the first content
+//     row at rest. Round 2 pins: the mobile var is the 0.5rem CLEARANCE
+//     only (dock = 64 + 8 = 72px on screen), the BottomNav + launchers
+//     are IN FLOW in the shell (no floating button can cover content),
+//     and the desktop launchers live in DesktopNav's action cluster.
 const read = (rel: string) => readFileSync(resolve(__dirname, rel), "utf8");
 
 const admin = read("../pages/AdminDashboard.tsx");
@@ -30,6 +40,10 @@ const aiChat = read("../components/FloatingAIChat.tsx");
 const a11y = read("../components/AccessibilityMenu.tsx");
 const pwa = read("../components/PWAInstallPrompt.tsx");
 const tabsBase = read("../components/ui/tabs.tsx");
+const mobileLayout = read("../components/MobileLayout.tsx");
+const desktopNav = read("../components/DesktopNav.tsx");
+const bottomNavSrc = read("../components/BottomNav.tsx");
+const indexCss = read("../index.css");
 
 describe("hidden-ui 2026-12-03: no wrapped pill discs", () => {
   it("Admin + HospitalManagement tab tracks are wrapped rounded-rectangles", () => {
@@ -75,10 +89,15 @@ describe("hidden-ui 2026-12-03: grid tab lists wrap on phones", () => {
   }
 });
 
-describe("hidden-ui 2026-12-03: bottom chrome stack", () => {
-  it("AI button docks above the BottomNav, not mid-screen", () => {
+describe("hidden-ui 2026-12-03: bottom chrome (round 2 — in flow, nothing floats over content)", () => {
+  it("AI launcher is variant-driven and mounted in-flow on mobile, in the nav on desktop", () => {
+    expect(aiChat).toContain('variant === "docked"');
+    expect(aiChat).toContain('variant === "header"');
     expect(aiChat).not.toContain("right-4 bottom-40");
-    expect(aiChat).toContain("right-4 bottom-24 min-[1025px]:right-6 min-[1025px]:bottom-6");
+    expect(mobileLayout).toContain('<FloatingAIChat variant="docked" />');
+    expect(desktopNav).toContain('<FloatingAIChat variant="header" />');
+    // The desktop branch of the shell no longer mounts floating copies.
+    expect(mobileLayout).not.toContain("<FloatingAIChat />");
   });
 
   it("AI chat panel desktop geometry is gated at >1024px (tablets keep the sheet)", () => {
@@ -86,13 +105,52 @@ describe("hidden-ui 2026-12-03: bottom chrome stack", () => {
     expect(aiChat).not.toContain("sm:bottom-8");
   });
 
-  it("accessibility button takes the bottom-left corner on phone/tablet", () => {
-    expect(a11y).toContain("bottom-24 left-4 min-[1025px]:left-auto min-[1025px]:right-4");
+  it("docked AI panel clears the in-flow chrome", () => {
+    expect(aiChat).toContain("bottom-[10rem]");
+  });
+
+  it("accessibility trigger is variant-driven and mounted in-flow / in the nav", () => {
+    expect(a11y).toContain('variant === "docked"');
+    expect(a11y).toContain('variant === "header"');
     expect(a11y).not.toContain("bottom-20 right-4");
+    expect(mobileLayout).toContain('<AccessibilityMenu variant="docked" />');
+    expect(desktopNav).toContain('<AccessibilityMenu variant="header" />');
+    expect(mobileLayout).not.toContain("<AccessibilityMenu />");
+  });
+
+  it("BottomNav is in-flow, never a fixed overlay", () => {
+    expect(bottomNavSrc).not.toContain("fixed bottom-0");
+    expect(bottomNavSrc).toContain("relative safe-area-pb");
   });
 
   it("PWA install banner clears the whole bottom stack", () => {
     expect(pwa).toContain("bottom-[13.75rem] min-[1025px]:bottom-6");
+  });
+});
+
+describe("hidden-ui 2026-12-03 round 2: sticky dock cannot displace the page header", () => {
+  it("mobile shell var is the 0.5rem clearance only — never the full 4.5rem dock", () => {
+    expect(mobileLayout).toContain('"--doc-sticky-top": "0.5rem"');
+    expect(mobileLayout).not.toContain('"--doc-sticky-top": "4.5rem"');
+  });
+
+  it("desktop shell var stays 0 (in-flow DesktopNav above <main>)", () => {
+    expect(mobileLayout).toContain('"--doc-sticky-top": "0px"');
+  });
+
+  it(".doc-page-header still docks via the var", () => {
+    expect(indexCss).toContain("top: var(--doc-sticky-top, 0px)");
+  });
+
+  it("mobile shell is exactly the visual viewport tall (in-flow chrome stays reachable)", () => {
+    expect(mobileLayout).toContain("doc-mobile-shell");
+    expect(indexCss).toContain(".doc-mobile-shell");
+    expect(indexCss).toContain("100dvh");
+  });
+
+  it("mobile <main> no longer reserves scroll-tail for a floating nav", () => {
+    expect(mobileLayout).toContain('"pb-20"');
+    expect(mobileLayout).not.toContain('"pb-40"');
   });
 });
 

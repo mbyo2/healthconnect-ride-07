@@ -24,7 +24,11 @@ import { useTheme } from '@/hooks/use-theme';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 
-export const AccessibilityMenu = () => {
+export const AccessibilityMenu = ({
+  variant = "floating",
+}: {
+  variant?: "floating" | "docked" | "header";
+}) => {
   const [isOpen, setIsOpen] = useState(false);
   const { 
     speakContent, 
@@ -58,10 +62,21 @@ export const AccessibilityMenu = () => {
   return (
     <Sheet open={isOpen} onOpenChange={setIsOpen}>
       <SheetTrigger asChild>
-        <Button 
-          variant="outline" 
+        <Button
+          variant="outline"
           size="icon"
-          className="fixed bottom-24 left-4 min-[1025px]:left-auto min-[1025px]:right-4 min-[1025px]:bottom-24 z-40 bg-background/80 backdrop-blur-sm shadow-lg hover:shadow-xl transition-all duration-200"
+          // Trigger placement (round 2, 2026-12-03): "docked" = in-flow
+          // in MobileLayout's bottom-chrome row (mobile), "header" =
+          // in-flow in DesktopNav's action cluster (desktop) — neither
+          // can cover content. "floating" is the legacy fixed corner
+          // position, kept as the default for any non-shell mount.
+          className={
+            variant === "docked"
+              ? "relative bg-background/80 backdrop-blur-sm shadow-lg hover:shadow-xl transition-all duration-200"
+              : variant === "header"
+                ? "bg-white/10 text-white border-white/25 hover:bg-white/20 hover:text-white shadow-none transition-all duration-200"
+                : "fixed bottom-24 left-4 min-[1025px]:left-auto min-[1025px]:right-4 min-[1025px]:bottom-24 z-40 bg-background/80 backdrop-blur-sm shadow-lg hover:shadow-xl transition-all duration-200"
+          }
           aria-label="Open accessibility menu"
         >
           <Accessibility className="h-5 w-5" />
