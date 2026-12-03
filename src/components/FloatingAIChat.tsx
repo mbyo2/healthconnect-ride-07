@@ -25,7 +25,13 @@ export const FloatingAIChat = () => {
           onClick={() => setOpen(true)}
           aria-label="Open Doc O Clock AI chat"
           className={cn(
-            'fixed z-50 right-4 bottom-40 sm:right-6 sm:bottom-40',
+            // Bottom-chrome stack (2026-12-03): on phone/tablet the button
+            // docks directly above the floating BottomNav (bottom-24 =
+            // nav ~88px + gap) instead of hovering mid-screen at bottom-40
+            // over menus and content; the accessibility button takes the
+            // bottom-left corner so the two never stack on one column.
+            // Desktop (>1024px, no bottom nav) keeps the corner dock.
+            'fixed z-50 right-4 bottom-24 min-[1025px]:right-6 min-[1025px]:bottom-6',
             'h-14 w-14 rounded-full bg-primary text-primary-foreground',
             'flex items-center justify-center shadow-xl',
             'hover:scale-105 active:scale-95 transition-transform',
@@ -47,10 +53,12 @@ export const FloatingAIChat = () => {
           aria-label="Doc O Clock AI chat"
           className={cn(
             'fixed z-50 bg-background border shadow-2xl flex flex-col overflow-hidden',
-            // Mobile: near-full-screen sheet above the bottom nav
+            // Mobile/tablet: near-full-screen sheet above the bottom nav
             'inset-x-3 bottom-24 top-20 rounded-2xl',
-            // Desktop: floating card bottom-right
-            'sm:inset-x-auto sm:top-auto sm:right-6 sm:bottom-8 sm:w-[400px] sm:h-[640px] sm:max-h-[75vh] sm:rounded-2xl'
+            // Desktop (>1024px only — the sm: card geometry put the panel
+            // at bottom-8 on tablets where the BottomNav still exists):
+            // floating card bottom-right
+            'min-[1025px]:inset-x-auto min-[1025px]:top-auto min-[1025px]:right-6 min-[1025px]:bottom-8 min-[1025px]:w-[400px] min-[1025px]:h-[640px] min-[1025px]:max-h-[75vh] min-[1025px]:rounded-2xl'
           )}
         >
           {/* Brand header */}

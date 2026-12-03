@@ -168,7 +168,7 @@ export default function Testing() {
       )}
 
       <Tabs defaultValue="suites" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-4 max-sm:flex max-sm:flex-wrap max-sm:h-auto max-sm:justify-start max-sm:rounded-[24px]">
           <TabsTrigger value="suites">Test Suites</TabsTrigger>
           <TabsTrigger value="devices">Device Testing</TabsTrigger>
           <TabsTrigger value="network">Network Tests</TabsTrigger>

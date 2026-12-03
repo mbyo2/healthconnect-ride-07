@@ -285,8 +285,11 @@ export const HospitalManagement = () => {
       {/* Main Tabs Navigation & Body */}
       <div className="px-4 sm:px-6 pt-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <div className="overflow-x-auto">
-            <TabsList className="w-auto min-w-full flex-wrap h-auto">
+          {/* Wrapped rounded-rectangle tab track (never a full pill — a
+              wrapped rounded-full track renders as an oversized disc and
+              clips the edge tabs on phones; CEO report 2026-12-03). */}
+          <div>
+            <TabsList className="flex w-full flex-wrap h-auto justify-start rounded-[24px]">
               {MODULE_TABS.map((t) => {
                 const relevance = facilityProfile.modules[t.val];
                 return (

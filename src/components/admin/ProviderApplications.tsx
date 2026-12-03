@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import {
   Check, X, Loader2, FileText, ExternalLink, CheckCircle,
-  ShieldCheck, GraduationCap, DollarSign, Video, Home,
+  ShieldCheck, GraduationCap, Banknote, Video, Home,
   Building2, Languages, Award, Stethoscope,
 } from "lucide-react";
 import { friendlyErrorMessage } from "@/utils/friendly-error";
@@ -405,7 +405,7 @@ export const ProviderApplications = () => {
               {/* Fees & capabilities */}
               <section>
                 <h4 className="font-semibold uppercase text-muted-foreground flex items-center gap-1.5 mb-2">
-                  <DollarSign className="h-4 w-4" /> Fees & Capabilities
+                  <Banknote className="h-4 w-4" /> Fees & Capabilities
                 </h4>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3 p-4 rounded-xl bg-canvas border border-border">
                   <InfoRow

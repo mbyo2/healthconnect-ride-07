@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useCurrency } from '@/hooks/use-currency';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, AreaChart, Area } from 'recharts';
-import { DollarSign, TrendingUp, Users, CreditCard, ArrowUpRight, ArrowDownRight, Activity, Repeat, Loader2 } from 'lucide-react';
+import { Banknote, TrendingUp, Users, CreditCard, ArrowUpRight, ArrowDownRight, Activity, Repeat, Loader2 } from 'lucide-react';
 
 const COLORS = ['hsl(var(--primary))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
 
@@ -151,7 +151,7 @@ export const RevenueAnalyticsDashboard = () => {
                 <p className="text-sm text-muted-foreground">Monthly Recurring Revenue</p>
                 <p className="text-2xl font-bold">{formatPrice(mrr)}</p>
               </div>
-              <div className="p-3 rounded-full bg-primary/10"><DollarSign className="h-5 w-5 text-primary" /></div>
+              <div className="p-3 rounded-full bg-primary/10"><Banknote className="h-5 w-5 text-primary" /></div>
             </div>
             <div className="flex items-center gap-1 mt-2 text-sm text-green-600">
               <ArrowUpRight className="h-3 w-3" /> <span>MRR from {activeSubscriptions.length} active subs</span>

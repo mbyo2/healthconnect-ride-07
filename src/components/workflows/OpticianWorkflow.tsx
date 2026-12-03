@@ -396,7 +396,7 @@ export const OpticianWorkflow = () => {
       <section id="optician-workspace" className="scroll-mt-6">
         <h2 className="mb-4 text-[18px] font-semibold text-foreground">Workspace</h2>
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-3 max-sm:flex max-sm:flex-wrap max-sm:h-auto max-sm:justify-start max-sm:rounded-[24px]">
             <TabsTrigger value="prescriptions" className="gap-1.5 min-h-[44px]">
               <Eye className="h-4 w-4" /> Prescriptions
             </TabsTrigger>

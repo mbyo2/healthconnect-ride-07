@@ -600,7 +600,7 @@ export const ZraSmartInvoiceIntegration = () => {
         </div>
 
         <Tabs defaultValue="dashboard" className="space-y-6">
-          <TabsList className="bg-card border border-border p-1 flex-wrap h-auto">
+          <TabsList className="flex w-full flex-wrap h-auto justify-start rounded-[24px] bg-card border border-border p-1">
             <TabsTrigger value="dashboard"><Activity className="h-4 w-4 mr-2" /> Connection</TabsTrigger>
             <TabsTrigger value="submissions"><FileText className="h-4 w-4 mr-2" /> Declarations</TabsTrigger>
             <TabsTrigger value="tax"><Landmark className="h-4 w-4 mr-2" /> Tax Mapping</TabsTrigger>

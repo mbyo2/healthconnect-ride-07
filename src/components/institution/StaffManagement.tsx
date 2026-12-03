@@ -530,7 +530,7 @@ export const StaffManagement = ({ institutionId }: { institutionId: string }) =>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="w-full grid grid-cols-3">
+        <TabsList className="w-full grid grid-cols-3 max-sm:flex max-sm:flex-wrap max-sm:h-auto max-sm:justify-start max-sm:rounded-[24px]">
           <TabsTrigger value="directory">Staff Directory</TabsTrigger>
           <TabsTrigger value="invitations">Invitations</TabsTrigger>
           <TabsTrigger value="shifts">Duty Roster</TabsTrigger>

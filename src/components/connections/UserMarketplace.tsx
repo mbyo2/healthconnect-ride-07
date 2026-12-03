@@ -240,7 +240,7 @@ export const UserMarketplace = () => {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className={`grid w-full grid-cols-${getAvailableTabs().length}`}>
+          <TabsList className={`grid w-full grid-cols-${getAvailableTabs().length} max-sm:flex max-sm:flex-wrap max-sm:h-auto max-sm:justify-start max-sm:rounded-[24px]`}>
             {getAvailableTabs().map((tab) => (
               <TabsTrigger key={tab.id} value={tab.id}>
                 {tab.label} ({tab.count})

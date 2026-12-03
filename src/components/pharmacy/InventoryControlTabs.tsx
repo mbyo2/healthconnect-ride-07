@@ -15,7 +15,7 @@ import { StockValuation } from "@/components/pharmacy/StockValuation";
 export function InventoryControlTabs() {
   return (
     <Tabs defaultValue="batches" className="space-y-4">
-      <TabsList className="flex flex-wrap h-auto gap-1 w-full justify-start sm:w-auto">
+      <TabsList className="flex flex-wrap h-auto gap-1 w-full justify-start rounded-[24px] sm:w-auto">
         <TabsTrigger value="batches">Batches</TabsTrigger>
         <TabsTrigger value="expiry">Expiry Radar</TabsTrigger>
         <TabsTrigger value="quality">Quality</TabsTrigger>

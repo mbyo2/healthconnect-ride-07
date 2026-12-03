@@ -10,7 +10,7 @@ import {
   Home, Search, Calendar, MessageSquare, Settings, Heart, Wallet,
   Stethoscope, Package, Pill, Shield, Building2, Activity, Brain,
   Users, ShoppingCart, AlertTriangle, User, Scissors, Droplets,
-  DollarSign, Wrench, Truck, Microscope, BarChart3, ClipboardList,
+  Banknote, Wrench, Truck, Microscope, BarChart3, ClipboardList,
   Navigation, Headphones
 } from "lucide-react";
 
@@ -103,7 +103,7 @@ export const DesktopNavigation = () => {
       return [
         { to: "/institution-dashboard", label: "Executive", icon: <BarChart3 className="h-5 w-5 mr-2" /> },
         { to: "/institution/reports", label: "MIS Reports", icon: <Activity className="h-5 w-5 mr-2" /> },
-        { to: "/wallet", label: "Finance", icon: <DollarSign className="h-5 w-5 mr-2" /> },
+        { to: "/wallet", label: "Finance", icon: <Banknote className="h-5 w-5 mr-2" /> },
         { to: "/hospital-management", label: "Operations", icon: <Building2 className="h-5 w-5 mr-2" /> },
         { to: "/compliance-audit", label: "Compliance", icon: <Shield className="h-5 w-5 mr-2" /> },
         { to: "/settings", label: "Settings", icon: <Settings className="h-5 w-5 mr-2" /> },
@@ -128,7 +128,7 @@ export const DesktopNavigation = () => {
         { to: "/institution-dashboard", label: "HR Dashboard", icon: <Users className="h-5 w-5 mr-2" /> },
         { to: "/institution/personnel", label: "Staff", icon: <Users className="h-5 w-5 mr-2" /> },
         { to: "/institution/reports", label: "Attendance", icon: <ClipboardList className="h-5 w-5 mr-2" /> },
-        { to: "/wallet", label: "Payroll", icon: <DollarSign className="h-5 w-5 mr-2" /> },
+        { to: "/wallet", label: "Payroll", icon: <Banknote className="h-5 w-5 mr-2" /> },
         { to: "/institution/settings", label: "Leave Mgmt", icon: <Calendar className="h-5 w-5 mr-2" /> },
         { to: "/settings", label: "Settings", icon: <Settings className="h-5 w-5 mr-2" /> },
       ];
@@ -161,7 +161,7 @@ export const DesktopNavigation = () => {
     // Billing Staff
     if (availableRoles.includes('billing_staff')) {
       return [
-        { to: "/institution-dashboard", label: "Billing", icon: <DollarSign className="h-5 w-5 mr-2" /> },
+        { to: "/institution-dashboard", label: "Billing", icon: <Banknote className="h-5 w-5 mr-2" /> },
         { to: "/wallet", label: "Invoices", icon: <Wallet className="h-5 w-5 mr-2" /> },
         { to: "/institution/reports", label: "Reports", icon: <BarChart3 className="h-5 w-5 mr-2" /> },
         { to: "/prescriptions", label: "Insurance", icon: <Shield className="h-5 w-5 mr-2" /> },

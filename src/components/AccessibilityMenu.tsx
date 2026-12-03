@@ -61,7 +61,7 @@ export const AccessibilityMenu = () => {
         <Button 
           variant="outline" 
           size="icon"
-          className="fixed bottom-20 right-4 z-40 bg-background/80 backdrop-blur-sm shadow-lg hover:shadow-xl transition-all duration-200"
+          className="fixed bottom-24 left-4 min-[1025px]:left-auto min-[1025px]:right-4 min-[1025px]:bottom-24 z-40 bg-background/80 backdrop-blur-sm shadow-lg hover:shadow-xl transition-all duration-200"
           aria-label="Open accessibility menu"
         >
           <Accessibility className="h-5 w-5" />

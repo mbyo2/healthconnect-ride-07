@@ -73,7 +73,7 @@ export function PWAInstallPrompt() {
   }
 
   return (
-    <div className="fixed bottom-20 left-0 right-0 z-50 flex justify-center px-4 animate-slide-in-bottom">
+    <div className="fixed bottom-[13.75rem] min-[1025px]:bottom-6 left-0 right-0 z-50 flex justify-center px-4 animate-slide-in-bottom">
       <div className="bg-card border shadow-lg rounded-lg p-4 flex flex-col md:flex-row items-center gap-3 max-w-md relative">
         <Button
           variant="ghost"

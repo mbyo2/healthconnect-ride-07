@@ -101,7 +101,7 @@ export const VideoConsultationDashboard = () => {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full max-w-6xl mx-auto">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-4 max-sm:flex max-sm:flex-wrap max-sm:h-auto max-sm:justify-start max-sm:rounded-[24px]">
           <TabsTrigger value="upcoming">Upcoming</TabsTrigger>
           <TabsTrigger value="active">Active Session</TabsTrigger>
           <TabsTrigger value="book">Book New</TabsTrigger>

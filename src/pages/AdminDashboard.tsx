@@ -17,7 +17,7 @@ import { QuickActions } from "@/components/shared/QuickActions";
 import { TrendChart, SimpleBarChart, DonutChart, StatsCard } from "@/components/charts";
 import { SuggestionBanner, RecommendationCard } from "@/components/guidance";
 import {
-  Shield, ShieldCheck, Users, Activity, DollarSign, Building2, Stethoscope,
+  Shield, ShieldCheck, Users, Activity, Building2, Stethoscope,
   UserCog, Ticket, Percent, Lock, Sparkles, RefreshCw, TrendingUp,
   AlertTriangle, CheckCircle, Clock, LayoutGrid, Banknote, Trash2, ArrowLeftRight,
   Eye
@@ -43,7 +43,7 @@ const TABS = [
   { value: "applications", label: "Institutions", icon: Building2 },
   { value: "manage-institutions", label: "Manage", icon: ShieldCheck },
   { value: "modules", label: "Modules", icon: LayoutGrid },
-  { value: "revenue", label: "Revenue", icon: DollarSign },
+  { value: "revenue", label: "Revenue", icon: Banknote },
   { value: "payouts", label: "Payouts", icon: Banknote },
   { value: "payment-modes", label: "Payment Modes", icon: ArrowLeftRight },
   { value: "commissions", label: "Commissions", icon: Percent },
@@ -202,8 +202,12 @@ export const AdminDashboard = () => {
       {/* Main Board Content */}
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 pt-6">
         <Tabs value={activeTab} onValueChange={setTab} className="space-y-4">
-          <div className="overflow-x-auto">
-            <TabsList className="w-auto min-w-full flex-wrap h-auto">
+          {/* Tab track: wrapped rounded-rectangle (PharmacyPortal pattern),
+              never a full pill — a wrapped rounded-full track renders as a
+              disc wider than the phone screen and clips the edge tabs
+              (CEO screenshot 2026-12-03). w-full keeps every tab visible. */}
+          <div>
+            <TabsList className="flex w-full flex-wrap h-auto justify-start rounded-[24px]">
               {visibleTabs.map(({ value, label, icon: Icon }) => (
                 <TabsTrigger
                   key={value}
@@ -254,7 +258,7 @@ export const AdminDashboard = () => {
                     title="Platform Revenue"
                     value={`K${overview.monthRevenue.toLocaleString()}`}
                     subtitle="Collected this month"
-                    icon={DollarSign}
+                    icon={Banknote}
                   />
                   <MetricCard
                     title="Verified Providers"
@@ -407,7 +411,7 @@ export const AdminDashboard = () => {
                     },
                     {
                       label: 'View Revenue',
-                      icon: DollarSign,
+                      icon: Banknote,
                       onClick: () => setTab('revenue'),
                       variant: 'secondary',
                     },

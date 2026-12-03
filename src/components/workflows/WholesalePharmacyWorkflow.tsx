@@ -340,7 +340,7 @@ export const WholesalePharmacyWorkflow = () => {
       <section id="wholesale-workspace" className="scroll-mt-6">
         <h2 className="mb-4 text-[18px] font-semibold text-foreground">Workspace</h2>
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-3 max-w-xl">
+          <TabsList className="grid w-full grid-cols-3 max-w-xl max-sm:flex max-sm:flex-wrap max-sm:h-auto max-sm:justify-start max-sm:rounded-[24px]">
             <TabsTrigger value="orders" className="min-h-[44px]">Bulk Orders</TabsTrigger>
             <TabsTrigger value="tiers" className="min-h-[44px]">Price Tiers</TabsTrigger>
             <TabsTrigger value="clients" className="min-h-[44px]">B2B Clients</TabsTrigger>

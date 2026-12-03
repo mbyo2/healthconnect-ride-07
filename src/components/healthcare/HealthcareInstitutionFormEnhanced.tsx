@@ -419,7 +419,7 @@ export const HealthcareInstitutionFormEnhanced = () => {
       </div>
 
       <Tabs value={currentTab} onValueChange={setCurrentTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="grid w-full grid-cols-5 max-sm:flex max-sm:flex-wrap max-sm:h-auto max-sm:justify-start max-sm:rounded-[24px]">
           <TabsTrigger value="basic">
             <Building2 className="h-4 w-4 mr-2" />
             Basic

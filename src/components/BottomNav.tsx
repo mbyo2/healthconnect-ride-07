@@ -1,5 +1,5 @@
 
-import { Home, Search, Calendar, MessageSquare, Heart, Users, ShoppingCart, Pill, AlertTriangle, User, Wallet, Brain, Shield, Activity, Settings, Building2, Stethoscope, Package, Headphones, Scissors, Droplets, DollarSign, Wrench, Truck, Microscope, BarChart3, ClipboardList, Navigation, HeartPulse, TrendingUp } from "lucide-react";
+import { Home, Search, Calendar, MessageSquare, Heart, Users, ShoppingCart, Pill, AlertTriangle, User, Wallet, Brain, Shield, Activity, Settings, Building2, Stethoscope, Package, Headphones, Scissors, Droplets, Banknote, Wrench, Truck, Microscope, BarChart3, ClipboardList, Navigation, HeartPulse, TrendingUp } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useDeviceType } from "@/hooks/use-device-type";
 import { useAuth } from "@/context/AuthContext";
@@ -36,7 +36,7 @@ export function BottomNav() {
       return [
         { to: "/institution-dashboard", label: "Overview", icon: <BarChart3 className="h-5 w-5" />, active: location.pathname === "/institution-dashboard", description: "Executive overview" },
         { to: "/institution/reports", label: "Reports", icon: <Activity className="h-5 w-5" />, active: location.pathname === "/institution/reports", description: "MIS reports" },
-        { to: "/wallet", label: "Finance", icon: <DollarSign className="h-5 w-5" />, active: location.pathname === "/wallet", description: "Financial overview" },
+        { to: "/wallet", label: "Finance", icon: <Banknote className="h-5 w-5" />, active: location.pathname === "/wallet", description: "Financial overview" },
         { to: "/hospital-management", label: "Ops", icon: <Building2 className="h-5 w-5" />, active: location.pathname === "/hospital-management", description: "Operations" },
       ];
     }
@@ -57,7 +57,7 @@ export function BottomNav() {
         { to: "/institution-dashboard", label: "HR", icon: <Users className="h-5 w-5" />, active: location.pathname === "/institution-dashboard", description: "HR dashboard" },
         { to: "/institution/personnel", label: "Staff", icon: <Users className="h-5 w-5" />, active: location.pathname === "/institution/personnel", description: "Staff management" },
         { to: "/institution/reports", label: "Attendance", icon: <ClipboardList className="h-5 w-5" />, active: location.pathname === "/institution/reports", description: "Attendance" },
-        { to: "/wallet", label: "Payroll", icon: <DollarSign className="h-5 w-5" />, active: location.pathname === "/wallet", description: "Payroll" },
+        { to: "/wallet", label: "Payroll", icon: <Banknote className="h-5 w-5" />, active: location.pathname === "/wallet", description: "Payroll" },
       ];
     }
 
@@ -84,7 +84,7 @@ export function BottomNav() {
     // Billing Staff
     if (availableRoles.includes('billing_staff')) {
       return [
-        { to: "/institution-dashboard", label: "Billing", icon: <DollarSign className="h-5 w-5" />, active: location.pathname === "/institution-dashboard", description: "Billing dashboard" },
+        { to: "/institution-dashboard", label: "Billing", icon: <Banknote className="h-5 w-5" />, active: location.pathname === "/institution-dashboard", description: "Billing dashboard" },
         { to: "/wallet", label: "Invoices", icon: <Wallet className="h-5 w-5" />, active: location.pathname === "/wallet", description: "Invoices & payments" },
         { to: "/institution/reports", label: "Reports", icon: <BarChart3 className="h-5 w-5" />, active: location.pathname === "/institution/reports", description: "Financial reports" },
         { to: "/institution/patients", label: "Accounts", icon: <Users className="h-5 w-5" />, active: location.pathname === "/institution/patients", description: "Patient accounts" },
@@ -233,7 +233,7 @@ export function BottomNav() {
     if (availableRoles.includes('finance_manager')) {
       return [
         { to: "/staff-dashboard", label: "Dashboard", icon: <BarChart3 className="h-5 w-5" />, active: location.pathname === "/staff-dashboard", description: "Finance dashboard" },
-        { to: "/enterprise-accounting", label: "Accounting", icon: <DollarSign className="h-5 w-5" />, active: location.pathname === "/enterprise-accounting", description: "Enterprise accounting" },
+        { to: "/enterprise-accounting", label: "Accounting", icon: <Banknote className="h-5 w-5" />, active: location.pathname === "/enterprise-accounting", description: "Enterprise accounting" },
         { to: "/institution/reports", label: "Reports", icon: <TrendingUp className="h-5 w-5" />, active: location.pathname === "/institution/reports", description: "Financial reports" },
         { to: "/wallet", label: "Wallet", icon: <Wallet className="h-5 w-5" />, active: location.pathname === "/wallet", description: "Finances & payouts" },
       ];
@@ -366,7 +366,7 @@ export function BottomNav() {
     // Finance Manager
     if (availableRoles.includes('finance_manager')) {
       return [
-        { to: "/enterprise-accounting", label: "Accounting", description: "Enterprise accounts & ledgers", icon: <DollarSign className="h-5 w-5" /> },
+        { to: "/enterprise-accounting", label: "Accounting", description: "Enterprise accounts & ledgers", icon: <Banknote className="h-5 w-5" /> },
         { to: "/institution/reports", label: "Financial Reports", description: "Revenue & financial analytics", icon: <TrendingUp className="h-5 w-5" /> },
         { to: "/wallet", label: "Finances", description: "Institution finances", icon: <Wallet className="h-5 w-5" /> },
         { to: "/profile", label: "Profile", description: "Finance profile", icon: <User className="h-5 w-5" /> },

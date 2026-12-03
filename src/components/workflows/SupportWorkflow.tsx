@@ -48,7 +48,7 @@ export const SupportWorkflow = () => {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-3 max-w-lg mx-auto">
+        <TabsList className="grid w-full grid-cols-3 max-w-lg mx-auto max-sm:flex max-sm:flex-wrap max-sm:h-auto max-sm:justify-start max-sm:rounded-[24px]">
           <TabsTrigger value="tickets" className="gap-1.5">
             <Ticket className="h-4 w-4" /> {isStaff ? 'All Tickets' : 'My Tickets'}
           </TabsTrigger>

@@ -223,7 +223,7 @@ const ProviderProfile = () => {
           {/* ── Main content ── */}
           <div className="lg:col-span-2">
             <Tabs defaultValue="about">
-              <TabsList className="grid grid-cols-4 mb-6">
+              <TabsList className="grid grid-cols-4 mb-6 max-sm:flex max-sm:flex-wrap max-sm:h-auto max-sm:justify-start max-sm:rounded-[24px]">
                 <TabsTrigger value="about">About</TabsTrigger>
                 <TabsTrigger value="education">Education</TabsTrigger>
                 <TabsTrigger value="practice">Practice</TabsTrigger>

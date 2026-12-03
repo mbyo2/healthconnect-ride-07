@@ -221,7 +221,7 @@ export const EMRCaseSheets = ({ hospital, departments }: Props) => {
           <CardContent>
             {activeCase ? (
               <Tabs defaultValue="consultation" className="space-y-4">
-                <TabsList className="flex flex-wrap">
+                <TabsList className="flex w-full flex-wrap h-auto justify-start rounded-[24px]">
                   <TabsTrigger value="consultation" className="text-xs">Consultation</TabsTrigger>
                   <TabsTrigger value="vitals" className="text-xs">Vitals</TabsTrigger>
                   <TabsTrigger value="diagnosis" className="text-xs">Diagnosis & Plan</TabsTrigger>

@@ -97,7 +97,7 @@ export const ConnectionsDashboard = () => {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-5 max-sm:flex max-sm:flex-wrap max-sm:h-auto max-sm:justify-start max-sm:rounded-[24px]">
             <TabsTrigger value="overview" className="text-xs font-semibold transition-all">Overview</TabsTrigger>
             <TabsTrigger value="connections" className="text-xs font-semibold transition-all">Network</TabsTrigger>
             <TabsTrigger value="requests" className="text-xs font-semibold transition-all">Requests</TabsTrigger>
