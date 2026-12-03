@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  FileText, CheckCircle, RefreshCw, Settings, Clock, Building2,
+  FileText, CheckCircle, Circle, RefreshCw, Settings, Clock, Building2,
   Plus, Edit, Link2, Server, Activity, ShieldCheck, Play, Info,
-  Zap, Database, Landmark, Loader2, PlugZap,
+  Zap, Database, Landmark, Loader2, PlugZap, ListChecks,
 } from "lucide-react";
+import { computeZraSetupChecklist, zraReadyToDeclare, type ZraChecklistItem } from "@/lib/zraSetupChecklist";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -183,7 +184,9 @@ export const ZraSmartInvoiceIntegration = () => {
         supabase.from("institution_zra_item_mappings").select("*").eq("institution_id", institution.id).order("created_at", { ascending: false }).limit(100),
         supabase.from("vsdc_operation_logs").select("*").eq("institution_id", institution.id).order("created_at", { ascending: false }).limit(50),
         supabase.from("tax_templates").select("id, name, rate_percent").eq("institution_id", institution.id).eq("is_active", true),
-        supabase.from("institution_zra_tax_mappings").select("doc_rate_percent, zra_tax_label").eq("institution_id", institution.id),
+        // institution_zra_tax_mappings is missing from the generated
+        // types (pre-existing drift) — cast, as elsewhere in the app.
+        (supabase.from("institution_zra_tax_mappings" as any) as any).select("doc_rate_percent, zra_tax_label").eq("institution_id", institution.id),
         supabase.from("service_pricing").select("id, service_label, service_code").eq("institution_id", institution.id).eq("is_active", true).limit(200),
       ]);
 
@@ -333,7 +336,7 @@ export const ZraSmartInvoiceIntegration = () => {
     if (!institution) return;
     setBusy(`tax-${rate}`);
     try {
-      const { error } = await supabase.from("institution_zra_tax_mappings").upsert(
+      const { error } = await (supabase.from("institution_zra_tax_mappings" as any) as any).upsert(
         { institution_id: institution.id, doc_rate_percent: rate, zra_tax_label: band, updated_at: new Date().toISOString() },
         { onConflict: "institution_id,doc_rate_percent" },
       );
@@ -405,6 +408,16 @@ export const ZraSmartInvoiceIntegration = () => {
 
   const declaredCount = submissions.filter((s) => s.status === "sent").length;
   const awaitingCount = submissions.filter((s) => ["queued", "sending", "failed"].includes(s.status)).length;
+
+  // Setup checklist (create-on-missing): every missing detail is
+  // surfaced here with the action that fixes it inline.
+  const checklist = computeZraSetupChecklist(conn);
+  const readyToDeclare = zraReadyToDeclare(checklist);
+  const handleChecklistAction = (item: ZraChecklistItem) => {
+    if (item.action === "edit") setShowConfigDialog(true);
+    else if (item.action === "initialize") void handleInitialize();
+    else if (item.action === "test") void handleTestConnection();
+  };
 
   // Rates the mapping editor covers: the institution's tax template
   // rates, plus the two Zambian standard rates as defaults.
@@ -610,6 +623,58 @@ export const ZraSmartInvoiceIntegration = () => {
 
           {/* Connection Tab */}
           <TabsContent value="dashboard" className="space-y-4">
+            <Card className="border-border">
+              <CardHeader>
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                  <ListChecks className="h-4 w-4 text-primary-500" /> Setup checklist
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {readyToDeclare ? (
+                  <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-xs flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span><span className="font-semibold">Ready to declare.</span> Every required detail is on file and the device is initialised — paid invoices are declared to ZRA automatically.</span>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Work through this list and this institution is ready to declare. Anything
+                    missing can be added right here — nothing else is blocked while you complete it.
+                  </p>
+                )}
+                <div className="space-y-2">
+                  {checklist.map((item) => (
+                    <div key={item.key} className="flex items-start gap-3 rounded-lg border border-border p-3">
+                      {item.done
+                        ? <CheckCircle className="h-4 w-4 mt-0.5 text-emerald-600 shrink-0" />
+                        : <Circle className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-semibold">{item.label}</span>
+                          {item.required
+                            ? <Badge className="bg-primary-500 text-white text-[10px]">Required</Badge>
+                            : <Badge className="bg-muted text-muted-foreground text-[10px]">Recommended</Badge>}
+                          {item.done && <Badge className="bg-emerald-600 text-white text-[10px]">On file</Badge>}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">{item.hint}</p>
+                      </div>
+                      {!item.done && item.action && item.actionLabel && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-xs shrink-0 min-h-[36px]"
+                          disabled={busy === "init" || busy === "test"}
+                          onClick={() => handleChecklistAction(item)}
+                        >
+                          {(busy === "init" && item.action === "initialize") || (busy === "test" && item.action === "test")
+                            ? <Loader2 className="h-3 w-3 animate-spin" />
+                            : item.actionLabel}
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
             {conn && (conn.connected || conn.status === "pending_setup") ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Card className="border-border">

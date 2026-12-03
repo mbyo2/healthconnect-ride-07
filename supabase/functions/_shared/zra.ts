@@ -1,8 +1,13 @@
 // ZRA Smart Invoice (VSDC/OSDC) protocol library — TypeScript port of
 // the proven Python library built for the Odoo module (spec: ZRA Smart
 // Invoice VSDC API Specification v1.0.5 + the September 2026 saveSales
-// delta adding custMblNo). Where the spec's field tables contradict its
-// own JSON samples, the samples win (notably `orgInvcNo`, `sdcId`).
+// delta adding custMblNo). Re-checked line by line against the current
+// official spec (ZRA upload of 2 Oct 2026) on 2026-12-03: its revision
+// table changes ONLY Sales Information (Reward Management — custMblNo
+// capture, already implemented here) plus VSDC-internal security fixes;
+// no endpoint or payload contract moved. Where the spec's field tables
+// contradict its own JSON samples, the samples win (notably
+// `orgInvcNo`, `sdcId`).
 //
 // This module is free of Deno-specific APIs on purpose: the vitest suite
 // exercises the exact code the edge functions run. All money math is
@@ -428,6 +433,20 @@ function buildItemLine(seq: number, line: ZraSalesLine): {
   return { item, buckets };
 }
 
+/** Normalise a customer mobile for custMblNo. The current spec's
+ *  field table gives custMblNo as VARCHAR 10 and its own sample sends
+ *  the 10-digit local form ("0900000000"), while patient profiles
+ *  commonly store Zambian numbers as +260XXXXXXXXX. Convert the
+ *  international Zambian form to the local 10-digit form; leave any
+ *  other number's digits untouched (capped at 20, as before). */
+export function normalizeZraMobile(raw: string): string {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("260")) {
+    return `0${digits.slice(3)}`;
+  }
+  return digits.slice(0, 20);
+}
+
 export interface ZraSalesInvoice {
   tpin: string;
   bhfId: string;
@@ -483,9 +502,10 @@ export function buildSalesPayload(inv: ZraSalesInvoice): Record<string, unknown>
     tpin: inv.tpin || "",
     bhfId: inv.bhfId || "000",
     orgInvcNo: Math.trunc(inv.orgInvcNo || 0),
-    cisInvcNo: inv.cisInvcNo || "",
+    // Spec field lengths: cisInvcNo VARCHAR 50, custNm VARCHAR 60.
+    cisInvcNo: (inv.cisInvcNo || "").slice(0, 50),
     custTpin: inv.custTpin || null,
-    custNm: inv.custNm || null,
+    custNm: inv.custNm ? inv.custNm.slice(0, 60) : null,
     salesTyCd: "N",
     rcptTyCd: rcptTy,
     pmtTyCd: inv.pmtTyCd || "01",
@@ -509,6 +529,12 @@ export function buildSalesPayload(inv: ZraSalesInvoice): Record<string, unknown>
   Object.assign(payload, {
     totTaxblAmt: fromScaled4(totTaxbl),
     totTaxAmt: fromScaled4(totTax),
+    // Invoice-level cash discount (spec: optional). Doc'O Clock
+    // distributes any invoice discount into the line discounts
+    // (dcRt/dcAmt), so the truthful invoice-level value is 0 — sent
+    // explicitly to match the spec sample's payload shape.
+    cashDcRt: 0,
+    cashDcAmt: 0,
     totAmt: round2(totAmt),
     prchrAcptcYn: "Y",
     remark: (inv.remark || "").slice(0, 400),
@@ -540,7 +566,7 @@ export function buildSalesPayload(inv: ZraSalesInvoice): Record<string, unknown>
   }
   if (inv.custMobile) {
     // September 2026 spec addition (reward campaigns). Optional field.
-    payload.custMblNo = String(inv.custMobile).slice(0, 20);
+    payload.custMblNo = normalizeZraMobile(inv.custMobile);
   }
   return payload;
 }

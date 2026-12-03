@@ -240,6 +240,10 @@ serve(async (req) => {
       if (bhfId.length > 3) {
         return json({ ok: false, error: "The Branch ID (BHF ID) is at most 3 characters, for example 000." }, 400);
       }
+      // Spec: the device serial number is VARCHAR 100.
+      if (deviceSerial.length > 100) {
+        return json({ ok: false, error: "The device serial number is too long — check the number on your ZRA device approval and try again." }, 400);
+      }
       if (controllerType !== "vsdc" && controllerType !== "osdc") {
         return json({ ok: false, error: "Choose whether this institution uses a VSDC or an OSDC." }, 400);
       }

@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useLanguage, SUPPORTED_LANGUAGES } from "@/i18n/LanguageContext";
 import { subscribeToNotifications, unsubscribeFromNotifications } from "@/utils/notification-service";
 import { friendlyErrorMessage } from "@/utils/friendly-error";
+import { ProviderTaxDetailsCard } from "@/components/settings/ProviderTaxDetailsCard";
 
 /**
  * Real push state of THIS device/browser — deliberately not the saved
@@ -536,6 +537,12 @@ const Settings = () => {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Tax / Smart Invoice details — providers only; the card
+            renders nothing for anyone else (optional capture). */}
+        <div className="mt-6">
+          <ProviderTaxDetailsCard />
         </div>
       </div>
     </div>

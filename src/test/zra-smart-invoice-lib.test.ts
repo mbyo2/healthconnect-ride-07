@@ -10,6 +10,7 @@ import {
   composeQrUrl,
   generateItemCode,
   backoffSeconds,
+  normalizeZraMobile,
   parseEnvelope,
   parseSalesProof,
   plainResultMessage,
@@ -178,12 +179,41 @@ describe("multi-band invoices", () => {
     const payload = buildSalesPayload(saleInvoice([
       line(100, [{ band: "A", rate: 16 }]),
     ])) as any;
-    expect(payload.custMblNo).toBe("+260977000000");
+    // The spec's field table gives custMblNo as VARCHAR 10 and its own
+    // sample sends the 10-digit local form — a +260 number is
+    // normalised to that form (2026-12-03 audit vs the Oct-2026 spec).
+    expect(payload.custMblNo).toBe("0977000000");
     const noMobile = buildSalesPayload(saleInvoice(
       [line(100, [{ band: "A", rate: 16 }])],
       { custMobile: null },
     )) as any;
     expect("custMblNo" in noMobile).toBe(false);
+  });
+
+  it("normalises Zambian mobiles and leaves other numbers' digits alone", () => {
+    expect(normalizeZraMobile("+260977000000")).toBe("0977000000");
+    expect(normalizeZraMobile("260 977 000 000")).toBe("0977000000");
+    expect(normalizeZraMobile("0977000000")).toBe("0977000000");
+    expect(normalizeZraMobile("+1 202 555 0123")).toBe("12025550123");
+  });
+
+  it("truncates custNm to the spec's 60 characters and cisInvcNo to 50", () => {
+    const payload = buildSalesPayload(saleInvoice(
+      [line(100, [{ band: "A", rate: 16 }])],
+      { custNm: "X".repeat(80), cisInvcNo: "I".repeat(60) },
+    )) as any;
+    expect(payload.custNm).toHaveLength(60);
+    expect(payload.cisInvcNo).toHaveLength(50);
+  });
+
+  it("sends the invoice-level cash discount explicitly as zero", () => {
+    // Discounts live on the lines (dcRt/dcAmt); the optional header
+    // cashDc fields are sent as 0 to match the spec sample's shape.
+    const payload = buildSalesPayload(saleInvoice([
+      line(100, [{ band: "A", rate: 16 }], { discount: 20 }),
+    ])) as any;
+    expect(payload.cashDcRt).toBe(0);
+    expect(payload.cashDcAmt).toBe(0);
   });
 });
 
