@@ -423,7 +423,7 @@ export const NhimaClaimsPanel: React.FC = () => {
     a.download = `${selected.claim_number || "nhima-claim"}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success("Claim file downloaded — submit it through your NHIMA provider channel.");
+    toast.success("Claim file downloaded (NHIMA format) — send it through your facility's provider channel with the insurer.");
   };
 
   const claimByBill = useMemo(() => {
@@ -466,10 +466,10 @@ export const NhimaClaimsPanel: React.FC = () => {
         {affiliationLoading ? (
           <span className="inline-flex items-center gap-2">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading your facility's
-            NHIMA claims…
+            insurance claims…
           </span>
         ) : (
-          "This account isn't linked to a facility workspace yet. NHIMA claims " +
+          "This account isn't linked to a facility workspace yet. Insurance claims " +
           "for your facility will appear here once you open its workspace."
         )}
       </div>
@@ -480,16 +480,16 @@ export const NhimaClaimsPanel: React.FC = () => {
     <div className="space-y-4">
       {facility.name && (
         <p className="text-xs text-muted-foreground">
-          NHIMA claims for <span className="font-semibold text-foreground">{facility.name}</span>
+          Insurance claims for <span className="font-semibold text-foreground">{facility.name}</span>
           {facility.code ? ` · Facility code ${facility.code}` : ""}
         </p>
       )}
       {/* Summary — money is the hero */}
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: "Still owed by NHIMA", value: formatKwacha(summary.outstanding) },
+          { label: "Still owed by insurers", value: formatKwacha(summary.outstanding) },
           { label: "Waiting for acknowledgement", value: formatKwacha(summary.awaiting) },
-          { label: "Paid by NHIMA so far", value: formatKwacha(summary.paid) },
+          { label: "Paid by insurers so far", value: formatKwacha(summary.paid) },
           { label: "Rejected claims", value: String(summary.rejectedCount) },
         ].map((card) => (
           <Card key={card.label} className="rounded-2xl">
@@ -508,10 +508,11 @@ export const NhimaClaimsPanel: React.FC = () => {
       <div className="flex items-start gap-2 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
         <ShieldCheck className="h-4 w-4 mt-0.5 shrink-0" />
         <p>
-          NHIMA does not offer a direct electronic link for systems like this one, so
-          submitting here finalises the claim in Doc'O Clock and downloads its claim
-          file — send that file through your facility's NHIMA provider channel, then
-          record the acknowledgement and payments here as they arrive.
+          There is no direct electronic link from a system like this one into the
+          insurer, so submitting here finalises the claim in Doc'O Clock and downloads
+          its claim file — send that file through your facility's provider channel
+          with the insurer, then record the acknowledgement and payments here as
+          they arrive.
         </p>
       </div>
 
@@ -519,7 +520,7 @@ export const NhimaClaimsPanel: React.FC = () => {
       <Card className="rounded-2xl">
         <CardHeader className="pb-2">
           <CardTitle className={`text-sm font-bold ${NAVY_HEADING}`}>
-            NHIMA bills ready to claim
+            Insurer bills ready to claim
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
@@ -529,8 +530,8 @@ export const NhimaClaimsPanel: React.FC = () => {
             </div>
           ) : bills.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              No NHIMA bills yet. When a bill is created for a patient with NHIMA
-              cover, it will appear here ready to claim.
+              No insurer bills yet. When a bill is created for a patient with
+              insurance cover, it will appear here ready to claim.
             </p>
           ) : (
             bills.map((bill) => {
@@ -545,7 +546,7 @@ export const NhimaClaimsPanel: React.FC = () => {
                       {bill.invoice_number} · {format(new Date(bill.created_at), "d MMM yyyy")}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
-                      Bill {formatKwacha(bill.total_amount)} · NHIMA share{" "}
+                      Bill {formatKwacha(bill.total_amount)} · Insurer share{" "}
                       {formatKwacha(bill.insurer_portion)} · Patient share{" "}
                       {formatKwacha(bill.patient_portion)}
                     </p>
@@ -646,7 +647,7 @@ export const NhimaClaimsPanel: React.FC = () => {
 
               <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
                 {[
-                  { label: "Claimed from NHIMA", value: formatKwacha(selected.claim_amount) },
+                  { label: "Claimed from insurer", value: formatKwacha(selected.claim_amount) },
                   { label: "Paid so far", value: formatKwacha(selected.paid_amount || 0) },
                   { label: "Still owed", value: formatKwacha(claimOutstanding(selected)) },
                 ].map((stat) => (
@@ -671,7 +672,7 @@ export const NhimaClaimsPanel: React.FC = () => {
                     ` · Service date ${format(new Date(selected.service_date), "d MMM yyyy")}`}
                 </span>
                 <Button size="sm" variant="outline" className="ml-auto" onClick={handleExport}>
-                  <Download className="h-4 w-4 mr-1" /> Download claim file (CSV)
+                  <Download className="h-4 w-4 mr-1" /> Download claim file (NHIMA format)
                 </Button>
               </div>
 
@@ -719,7 +720,7 @@ export const NhimaClaimsPanel: React.FC = () => {
                   </table>
                 </div>
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  Claimed amounts add up exactly to the NHIMA share of the bill —{" "}
+                  Claimed amounts add up exactly to the insurer share of the bill —{" "}
                   {formatKwacha(selected.claim_amount)}.
                 </p>
               </div>
@@ -796,7 +797,7 @@ export const NhimaClaimsPanel: React.FC = () => {
                 <div>
                   <Label className="text-xs font-bold">Diagnosis codes (ICD-10)</Label>
                   <p className="text-[11px] text-muted-foreground mb-2">
-                    NHIMA will not process a claim without at least one diagnosis code.
+                    The insurer will not process a claim without at least one diagnosis code.
                     Use the recorded diagnosis above to pick the right codes.
                   </p>
                   <div className="flex flex-wrap gap-2 mb-2">
@@ -871,11 +872,11 @@ export const NhimaClaimsPanel: React.FC = () => {
 
               {allowedTransitions(selected.status).includes("rejected") && (
                 <div className="rounded-xl border border-border p-3 space-y-2">
-                  <Label className="text-xs font-bold">If NHIMA rejected this claim</Label>
+                  <Label className="text-xs font-bold">If the insurer rejected this claim</Label>
                   <Textarea
                     value={rejectReason}
                     onChange={(e) => setRejectReason(e.target.value)}
-                    placeholder="Reason NHIMA gave for the rejection"
+                    placeholder="Reason the insurer gave for the rejection"
                     className="text-xs"
                     rows={2}
                   />
@@ -899,7 +900,7 @@ export const NhimaClaimsPanel: React.FC = () => {
               {(selected.status === "acknowledged" || selected.status === "partially_paid") && (
                 <div className="rounded-xl border border-border p-3 space-y-2">
                   <p className="text-xs font-bold text-foreground flex items-center gap-1">
-                    <Banknote className="h-4 w-4" /> Record a payment from NHIMA
+                    <Banknote className="h-4 w-4" /> Record a payment from the insurer
                   </p>
                   <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
                     <div>
@@ -927,7 +928,7 @@ export const NhimaClaimsPanel: React.FC = () => {
                           setRemit({ ...remit, reference: e.target.value });
                           setRemitError(null);
                         }}
-                        placeholder="e.g. NHIMA-REM-2026-1187"
+                        placeholder="e.g. REM-2026-1187"
                         className="h-9 text-xs"
                         aria-invalid={!!remitError}
                       />

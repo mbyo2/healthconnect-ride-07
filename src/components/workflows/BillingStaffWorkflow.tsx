@@ -530,7 +530,7 @@ export const BillingStaffWorkflow = () => {
             TPA Workflow
           </TabsTrigger>
           <TabsTrigger value="nhima" className="text-xs font-semibold px-4 py-1.5 rounded-md ">
-            NHIMA Claims
+            Insurance Claims
           </TabsTrigger>
           <TabsTrigger value="corporate" className="text-xs font-semibold px-4 py-1.5 rounded-md ">
             Corporate Accounts
