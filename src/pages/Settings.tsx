@@ -479,7 +479,7 @@ const Settings = () => {
                   <p className="text-xs text-muted-foreground mt-2">
                     Manage channels, timing and your reminder phone number in{" "}
                     <button
-                      onClick={() => navigate("/health-records")}
+                      onClick={() => navigate("/medical-records")}
                       className="font-bold text-primary-600 dark:text-primary-400 underline underline-offset-2"
                     >
                       Health Records → Notifications

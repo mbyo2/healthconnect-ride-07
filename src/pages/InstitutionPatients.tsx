@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -17,7 +18,12 @@ const InstitutionPatients = () => {
   const [loading, setLoading] = useState(true);
   const [patients, setPatients] = useState<any[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  // Global-search deep link: /institution/patients?patient=<id> opens that
+  // patient's sheet directly (the sheet's own queries stay RLS-gated).
+  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(
+    () => searchParams.get("patient"),
+  );
 
   useEffect(() => {
     if (!institution) { setLoading(false); return; }

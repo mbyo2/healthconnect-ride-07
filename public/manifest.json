@@ -4,8 +4,8 @@
   "description": "Zambia's trusted healthcare platform. Book appointments, order medications, access telemedicine, and emergency services - all in one app.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#397dff",
+  "background_color": "#003087",
+  "theme_color": "#003087",
   "orientation": "portrait-primary",
   "scope": "/",
   "categories": [

@@ -8,13 +8,12 @@
   <link rel="icon" type="image/png" sizes="512x512" href="/logo512.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="Doc' O Clock is Zambia's telehealth and hospital management platform. Book doctors and video consultations in Zambia, and run clinics and hospitals with built-in billing and ZRA Smart Invoice compliance." />
-  <meta name="theme-color" content="#397dff" />
+  <meta name="theme-color" content="#003087" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Doc' O Clock" />
   <link rel="apple-touch-icon" href="/logo192.png" />
   <link rel="apple-touch-startup-image" href="/splash.png" />
-  <link rel="icon" type="image/png" sizes="512x512" href="/logo512.png" />
   <link rel="manifest" href="/manifest.json" />
   <title>Doc' O Clock — Book Doctors & Video Consultations in Zambia</title>
   <link rel="canonical" href="https://www.doc0clock.online/" />
@@ -71,10 +70,16 @@
       margin: 100px auto;
     }
 
+    .doc-boot-splash { background: #fafafa; }
+    .doc-boot-splash-text { color: #57534e; }
+    @media (prefers-color-scheme: dark) {
+      .doc-boot-splash { background: #0a1628; }
+      .doc-boot-splash-text { color: #cbd5e1; }
+    }
     .js-error-fallback button {
-      background: #397dff;
+      background: #FFC439;
       border: none;
-      color: white;
+      color: #1a1a1a;
       padding: 8px 16px;
       border-radius: 999px;
       cursor: pointer;
@@ -85,11 +90,11 @@
 
 <body>
   <div id="root">
-    <div style="display: flex; justify-content: center; align-items: center; height: 100vh; flex-direction: column; background: #fafafa;">
+    <div class="doc-boot-splash" style="display: flex; justify-content: center; align-items: center; height: 100vh; flex-direction: column;">
       <div
-        style="width: 48px; height: 48px; border: 3px solid #e5e5e5; border-top: 3px solid #397dff; border-radius: 50%; animation: spin 1s linear infinite;">
+        style="width: 48px; height: 48px; border: 3px solid #e5e5e5; border-top: 3px solid #003087; border-radius: 50%; animation: spin 1s linear infinite;">
       </div>
-      <p style="margin-top: 20px; font-family: Figtree, system-ui, -apple-system, sans-serif; color: #57534e;">Loading Doc' O Clock...</p>
+      <p class="doc-boot-splash-text" style="margin-top: 20px; font-family: Figtree, system-ui, -apple-system, sans-serif;">Loading Doc' O Clock...</p>
       <style>
         @keyframes spin {
           0% { transform: rotate(0deg); }

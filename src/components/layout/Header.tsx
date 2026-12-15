@@ -15,10 +15,10 @@ export const Header = () => {
   const { isAuthenticated } = useAuth();
 
   const handleSearchNavigate = (hit: { kind: string; id: string }) => {
-    if (hit.kind === 'patient') navigate(`/patients/${hit.id}`);
+    if (hit.kind === 'patient') navigate(`/institution/patients?patient=${hit.id}`);
     else if (hit.kind === 'invoice') navigate(`/billing?invoice=${hit.id}`);
     else if (hit.kind === 'appointment') navigate(`/appointments?highlight=${hit.id}`);
-    else if (hit.kind === 'queue') navigate(`/queue?token=${hit.id}`);
+    else if (hit.kind === 'queue') navigate(`/institution-dashboard?tab=queue&token=${hit.id}`);
   };
 
   return (
