@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Helmet } from "react-helmet-async";
+import { SITE_URL } from "@/lib/seo";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,7 +53,8 @@ const Contact = () => {
           name="description"
           content="Contact Doc' O Clock support in Lusaka, Zambia. Help with bookings, video consultations, prescriptions, pharmacy orders, and NHIMA."
         />
-        <link rel="canonical" href="https://doc0clock.online/contact" />
+        <link rel="canonical" href={`${SITE_URL}/contact`} />
+        <meta property="og:url" content={`${SITE_URL}/contact`} />
       </Helmet>
       <div className="container mx-auto px-4 py-8">
         <div className="max-w-4xl mx-auto">

@@ -1,4 +1,5 @@
 import { Helmet } from 'react-helmet-async';
+import { SITE_URL } from "@/lib/seo";
 import { PricingPage } from '@/components/subscription/PricingPage';
 import { LandingHeader } from '@/components/landing/LandingHeader';
 import { LandingFooter } from '@/components/landing/LandingFooter';
@@ -22,7 +23,8 @@ const Pricing = () => {
         name="description"
         content="Transparent pricing for consultations, video visits, and pharmacy delivery across Zambia. Free to join — pay per visit or via NHIMA and insurance."
       />
-      <link rel="canonical" href="https://doc0clock.online/pricing" />
+      <link rel="canonical" href={`${SITE_URL}/pricing`} />
+      <meta property="og:url" content={`${SITE_URL}/pricing`} />
     </Helmet>
   );
 

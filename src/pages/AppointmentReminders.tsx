@@ -92,7 +92,7 @@ const AppointmentRemindersPage = () => {
       "PRODID:-//Doc O Clock Healthcare System//EN",
       "BEGIN:VEVENT",
       `SUMMARY:${title}`,
-      `DESCRIPTION:Your upcoming visit with Doc' O Clock. Manage at https://doc0clock.online/appointments/${apt.id}`,
+      `DESCRIPTION:Your upcoming visit with Doc' O Clock. Manage at https://www.doc0clock.online/appointments/${apt.id}`,
       `DTSTART;TZID=Africa/Lusaka:${startDateStr}`,
       `DTEND;TZID=Africa/Lusaka:${endDateStr}`,
       "STATUS:CONFIRMED",

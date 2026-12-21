@@ -1,5 +1,6 @@
 // @ts-nocheck -- follows the Landing pages' loose-typings convention
 import { Helmet } from "react-helmet-async";
+import { SITE_URL } from "@/lib/seo";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -108,14 +109,14 @@ const Founding = () => {
           name="description"
           content="Doc'O Clock is opening 10 founding places for Zambian health facilities: founding terms in writing, a permanent place on the public Founding Wall, and a launch at your facility."
         />
-        <link rel="canonical" href="https://doc0clock.online/founding" />
+        <link rel="canonical" href={`${SITE_URL}/founding`} />
         <meta property="og:title" content="The Founding 10 | Doc' O Clock" />
         <meta
           property="og:description"
           content="10 founding places for Zambian clinics and hospitals. The counter moves only when a facility signs."
         />
         <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://doc0clock.online/founding" />
+        <meta property="og:url" content={`${SITE_URL}/founding`} />
       </Helmet>
 
       <div className="min-h-screen bg-canvas text-midnight font-sans antialiased">

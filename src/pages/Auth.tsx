@@ -440,7 +440,6 @@ export const Auth = () => {
           content="Sign in or create your Doc' O Clock account to book doctors, join video consultations, and manage prescriptions across Zambia."
         />
         <meta name="robots" content="noindex, nofollow" />
-        <link rel="canonical" href="https://doc0clock.online/auth" />
       </Helmet>
     <div className="min-h-screen bg-canvas font-sans text-midnight lg:grid lg:grid-cols-[1.05fr_1fr]">
       {/* Brand panel — desktop only; layout only, form logic untouched */}

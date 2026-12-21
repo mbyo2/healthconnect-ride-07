@@ -1,5 +1,6 @@
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+import { SITE_URL } from "@/lib/seo";
 import {
   MapPin, Clock, Star, CalendarPlus, Video, Shield,
   Award, GraduationCap, Languages, CheckCircle, Building2,
@@ -212,22 +213,22 @@ export const ProviderDetail = () => {
           name="description"
           content={`Book ${providerName}, ${providerSpecialty}${provider.primary_practice_location ? ` in ${provider.primary_practice_location}` : " in Zambia"}. ${rating !== null ? `Rated ${rating.toFixed(1)} from ${reviewCount} reviews. ` : ""}${feeLabel ? `Consultation fee ${feeLabel}. ` : ""}Verified provider on Doc' O Clock — book in person or by video.`}
         />
-        <link rel="canonical" href={`https://doc0clock.online/provider/${provider.id}`} />
+        <link rel="canonical" href={`${SITE_URL}/provider/${provider.id}`} />
         <meta property="og:title" content={`${providerName} — ${providerSpecialty} | Doc' O Clock`} />
         <meta
           property="og:description"
           content={`Book ${providerName}, ${providerSpecialty}${provider.primary_practice_location ? ` in ${provider.primary_practice_location}` : " in Zambia"} on Doc' O Clock.`}
         />
         <meta property="og:type" content="profile" />
-        <meta property="og:url" content={`https://doc0clock.online/provider/${provider.id}`} />
-        <meta property="og:image" content="https://doc0clock.online/og-image.png" />
+        <meta property="og:url" content={`${SITE_URL}/provider/${provider.id}`} />
+        <meta property="og:image" content={`${SITE_URL}/og-image.png`} />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={`${providerName} — ${providerSpecialty} | Doc' O Clock`} />
         <meta
           name="twitter:description"
           content={`Book ${providerName}, ${providerSpecialty}${provider.primary_practice_location ? ` in ${provider.primary_practice_location}` : " in Zambia"} on Doc' O Clock.`}
         />
-        <meta name="twitter:image" content="https://doc0clock.online/og-image.png" />
+        <meta name="twitter:image" content={`${SITE_URL}/og-image.png`} />
         <script type="application/ld+json">
           {JSON.stringify({
             "@context": "https://schema.org",

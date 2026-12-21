@@ -115,7 +115,7 @@ const BookingConfirmed = () => {
       "PRODID:-//Doc O Clock Healthcare System//EN",
       "BEGIN:VEVENT",
       `SUMMARY:Medical Visit — Doc' O Clock`,
-      `DESCRIPTION:Appointment with ${provider?.first_name || ""} ${provider?.last_name || ""}. Booking ref ${appointment.id}. Manage at https://doc0clock.online/appointments/${appointment.id}`,
+      `DESCRIPTION:Appointment with ${provider?.first_name || ""} ${provider?.last_name || ""}. Booking ref ${appointment.id}. Manage at https://www.doc0clock.online/appointments/${appointment.id}`,
       `DTSTART:${datePart}T${timePart}00`,
       `DTEND:${datePart}T${timePart}00`,
       "STATUS:CONFIRMED",

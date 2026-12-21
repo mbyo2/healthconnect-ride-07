@@ -15,7 +15,7 @@ const Providers = () => {
     <>
       <Helmet>
         <title>Find Doctors & Specialists | Doc&apos; O Clock</title>
-        <meta name="robots" content="noindex" />
+        <meta name="robots" content="noindex, nofollow" />
       </Helmet>
     </>
   );

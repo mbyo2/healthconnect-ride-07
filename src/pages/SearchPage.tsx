@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Helmet } from "react-helmet-async";
+import { SITE_URL } from "@/lib/seo";
 import { Search, Stethoscope, SlidersHorizontal } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useSearch } from "@/context/SearchContext";
@@ -85,7 +86,8 @@ const SearchPage = () => {
       <Helmet>
         <title>Find Doctors & Specialists | Doc&apos; O Clock</title>
         <meta name="description" content="Search and book appointments with verified doctors, specialists, hospitals, and clinics." />
-        <link rel="canonical" href="https://doc0clock.online/search" />
+        <link rel="canonical" href={`${SITE_URL}/search`} />
+        <meta property="og:url" content={`${SITE_URL}/search`} />
       </Helmet>
 
       <div className="min-h-screen bg-canvas text-midnight font-sans transition-colors pb-16">

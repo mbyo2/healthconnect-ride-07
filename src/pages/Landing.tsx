@@ -4,12 +4,12 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Sparkles, ArrowRight } from "lucide-react";
 import { LandingHeader } from "@/components/landing/LandingHeader";
+import { SITE_URL } from "@/lib/seo";
 import { LandingHero } from "@/components/landing/LandingHero";
 import { CareExperience, HowItWorks, Features, ForProviders, PlatformScale } from "@/components/landing/LandingFeatures";
 import { Testimonials } from "@/components/landing/LandingTestimonials";
 import { BrowseSpecialties, CTASection, LandingFooter } from "@/components/landing/LandingFooter";
 
-const SITE_URL = "https://www.doc0clock.online";
 const SITE_NAME = "Doc' O Clock";
 const DEFAULT_TITLE = "Doc' O Clock — Book Doctors & Video Consultations in Zambia";
 const DEFAULT_DESCRIPTION =

@@ -9,7 +9,7 @@ const Chat = () => {
       <Helmet>
         <title>Messages | Doc&apos; O Clock</title>
         <meta name="description" content="Secure chat with your healthcare providers" />
-        <link rel="canonical" href="https://doc0clock.online/chat" />
+        <meta name="robots" content="noindex, nofollow" />
       </Helmet>
       <div className="min-h-screen bg-canvas text-midnight font-sans transition-colors pb-16">
         <div className="doc-page-header px-4 sm:px-6 py-5">

@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
 import { AlertCircle, Home, ArrowLeft } from "lucide-react";
 import { useUserRoles } from "@/context/UserRolesContext";
@@ -15,6 +16,10 @@ const NotFound = () => {
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-canvas px-4 font-sans text-midnight">
+      <Helmet>
+        <title>Page Not Found | Doc&apos; O Clock</title>
+        <meta name="robots" content="noindex, nofollow" />
+      </Helmet>
       <div className="text-center space-y-6 max-w-md bg-card border border-border rounded-2xl p-8 sm:p-10 shadow-sm">
         <div className="flex justify-center">
           <div className="bg-primary-50 dark:bg-blue-950 p-5 rounded-2xl ring-8 ring-primary-100/50 dark:ring-blue-950/50">

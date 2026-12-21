@@ -1,6 +1,7 @@
 
 import React from "react";
 import { Helmet } from "react-helmet-async";
+import { SITE_URL } from "@/lib/seo";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -15,6 +16,8 @@ const Privacy = () => {
           name="description" 
           content="Privacy policy for Doc' O Clock healthcare services" 
         />
+        <link rel="canonical" href={`${SITE_URL}/privacy`} />
+        <meta property="og:url" content={`${SITE_URL}/privacy`} />
       </Helmet>
 
       <div className="container mx-auto px-4 py-12 max-w-3xl">

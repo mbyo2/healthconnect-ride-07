@@ -1,4 +1,5 @@
 import { Helmet } from "react-helmet-async";
+import { SITE_URL } from "@/lib/seo";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,8 @@ const Terms = () => (
     <Helmet>
       <title>Terms and Conditions | Doc&apos; O Clock</title>
       <meta name="description" content="The terms governing use of the Doc' O Clock healthcare platform." />
+      <link rel="canonical" href={`${SITE_URL}/terms`} />
+      <meta property="og:url" content={`${SITE_URL}/terms`} />
     </Helmet>
 
     <main className="container mx-auto max-w-3xl px-4 py-12">

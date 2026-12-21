@@ -2,6 +2,7 @@
     "buildCommand": "npm run build",
     "outputDirectory": "dist",
     "framework": "vite",
+    "trailingSlash": false,
     "installCommand": "npm install --legacy-peer-deps",
     "devCommand": "npm run dev",
     "build": {
@@ -10,7 +11,7 @@
             "VITE_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR0aHpjaWpzY2VkZ3hqZm5mbmt5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzQxMDU3ODgsImV4cCI6MjA0OTY4MTc4OH0.aum1F7Q4Eqrjf-eHkwyYBd9KDoZs2JaxN3l_vFDcWwY",
             "VITE_SUPABASE_PUBLISHABLE_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR0aHpjaWpzY2VkZ3hqZm5mbmt5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzQxMDU3ODgsImV4cCI6MjA0OTY4MTc4OH0.aum1F7Q4Eqrjf-eHkwyYBd9KDoZs2JaxN3l_vFDcWwY",
             "VITE_SUPABASE_PROJECT_ID": "tthzcijscedgxjfnfnky",
-            "VITE_SITE_URL": "https://doc0clock.online"
+            "VITE_SITE_URL": "https://www.doc0clock.online"
         }
     },
     "headers": [
@@ -93,11 +94,591 @@
             ]
         }
     ],
-    "redirects": [],
-
+    "redirects": [
+        {
+            "source": "/landing",
+            "destination": "/",
+            "permanent": true
+        },
+        {
+            "source": "/login",
+            "destination": "/auth",
+            "permanent": true
+        },
+        {
+            "source": "/register",
+            "destination": "/auth?tab=signup",
+            "permanent": true
+        },
+        {
+            "source": "/providers",
+            "destination": "/search",
+            "permanent": true
+        },
+        {
+            "source": "/profile-setup",
+            "destination": "/onboarding",
+            "permanent": true
+        },
+        {
+            "source": "/pharmacy-rx",
+            "destination": "/prescriptions",
+            "permanent": true
+        },
+        {
+            "source": "/telemedicine",
+            "destination": "/video-consultations",
+            "permanent": true
+        },
+        {
+            "source": "/market",
+            "destination": "/marketplace",
+            "permanent": true
+        }
+    ],
     "rewrites": [
         {
-            "source": "/(.*)",
+            "source": "/landing",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/healthcare-professionals",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/healthcare-institutions",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/terms",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/privacy",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/about",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/contact",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/register",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/patient-registration",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/accept-invitation",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/search",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/providers",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/marketplace-users",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/provider/:id",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/emergency",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/pricing",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/founding",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/queue-display",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/kiosk",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/booking-confirmed",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/payment-cancelled",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/reset-password",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/login",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/auth",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/dashboard",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/onboarding",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/profile-setup",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/profile",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/settings",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/appointments",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/admin-dashboard",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/fhir-exchanges",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/provider-dashboard",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/super-admin-dashboard",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/pharmacy-inventory",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/connections",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/chat",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/shared-equipment",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/prescriptions",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/pharmacy-verify",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/pharmacy-rx",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/symptoms",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/triage",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/doc-o-clock",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/video-dashboard",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/telemedicine",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/testing",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/documentation",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/map",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/marketplace",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/market",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/pharmacy-portal",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/healthcare-application",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/create-admin",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/ai-diagnostics",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/home",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/medical-records",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/video-consultations",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/health-dashboard",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/wallet",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/billing",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/insurance-cards",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/cost-estimator",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/waitlist",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/appointment-reminders",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/advanced-dashboard",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/blockchain-records",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/iot-monitoring",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/health-analytics",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/emergency-response",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/pharmacy-management",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/hospital-management",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/lab-management",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/lab-orders",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/referrals",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/theatre",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/opd",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/icu",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/maternal-child",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/ipd-wards",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/imaging",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/drug-stock",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/hospital-inventory",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/teaching-research",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/procurement",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/notifications",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/help",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/privacy-security",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/medications",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/provider-calendar",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/application-status",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/institution-portal",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/institution-registration",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/institution-status",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/institution-dashboard",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/staff-dashboard",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/institution/personnel",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/institution/patients",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/institution/reports",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/institution/appointments",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/institution/settings",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/institution/devices",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/appointments/:id",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/multi-center",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/financial-controls",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/patient-flow",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/enhanced-inventory",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/procedure-management",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/care-team",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/enhanced-diagnostics",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/zambia-compliance",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/enhanced-telemedicine",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/analytics-reporting",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/enterprise-accounting",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/zra-smart-invoice",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/paye-calculations",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/medical-shift-hr",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/denial-workqueue",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/my-deliveries",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/courier-deliveries",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/art",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/camps",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/indents",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/email-campaigns",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/provider-portal",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/provider-profile/:id",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/video-call/:roomId",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/visit-summary/:consultationId",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/ambient-scribe",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/ambient-scribe/:consultationId",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/role-management",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/intake-form",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/payment-success",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/payment-cancel",
+            "destination": "/index.html"
+        },
+        {
+            "source": "/payment-return",
             "destination": "/index.html"
         }
     ]

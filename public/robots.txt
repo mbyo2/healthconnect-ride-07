@@ -1,80 +1,144 @@
+# Doc' O Clock — robots.txt
+# Canonical host: https://www.doc0clock.online (apex redirects to www).
+#
+# ONE group for every crawler, deliberately. A crawler obeys only its most
+# specific group, so the previous per-bot groups (Googlebot, Bingbot,
+# GPTBot, ...) with a bare "Allow: /" silently cancelled every private-area
+# disallow below for exactly the bots that matter. Named bots are welcome
+# on the public pages under this same group; the disallows apply to all.
+#
+# Public/indexable: /, /search, /healthcare-professionals,
+# /healthcare-institutions, /pricing, /emergency, /about, /contact,
+# /privacy, /terms, /founding, /provider/<id> (public profiles).
+# Machine-readable summary for AI assistants: /llms.txt
+#
+# Redirect aliases (/landing, /login, /register, /providers,
+# /profile-setup, /pharmacy-rx, /telemedicine, /market) are intentionally
+# NOT disallowed: crawlers must be able to fetch them to see the permanent
+# (308) redirect to the canonical target and drop the alias.
+#
+# Everything below is auth, private/app, payment, or internal/QA.
+# "Blocked by robots.txt" for these in Search Console is expected.
+# These routes also carry runtime noindex (src/components/RouteSeo.tsx).
+
 User-agent: *
 Allow: /
 
-# AI-assistant-friendly resources — crawlers welcome on public pages.
-# Machine-readable site summary: /llms.txt
-# Structured data (schema.org JSON-LD) is embedded on the homepage, search,
-# directory and provider profile pages.
-
-# Private / authenticated areas
+Disallow: /accept-invitation
 Disallow: /admin-dashboard
-Disallow: /super-admin
-Disallow: /super-admin-dashboard
+Disallow: /advanced-dashboard
+Disallow: /ai-diagnostics
+Disallow: /ambient-scribe
+Disallow: /ambient-scribe/
+Disallow: /analytics-reporting
+Disallow: /application-status
+Disallow: /appointment-reminders
+Disallow: /appointments
+Disallow: /appointments/
+Disallow: /art
+Disallow: /auth
+Disallow: /billing
+Disallow: /blockchain-records
+Disallow: /booking-confirmed
+Disallow: /camps
+Disallow: /care-team
+Disallow: /chat
+Disallow: /connections
+Disallow: /cost-estimator
+Disallow: /courier-deliveries
+Disallow: /create-admin
+Disallow: /dashboard
+Disallow: /denial-workqueue
+Disallow: /doc-o-clock
+Disallow: /documentation
+Disallow: /drug-stock
+Disallow: /email-campaigns
+Disallow: /emergency-response
+Disallow: /enhanced-diagnostics
+Disallow: /enhanced-inventory
+Disallow: /enhanced-telemedicine
+Disallow: /enterprise-accounting
+Disallow: /fhir-exchanges
+Disallow: /financial-controls
+Disallow: /health-analytics
+Disallow: /health-dashboard
+Disallow: /healthcare-application
+Disallow: /help
+Disallow: /home
+Disallow: /hospital-inventory
+Disallow: /hospital-management
+Disallow: /icu
+Disallow: /imaging
+Disallow: /indents
 Disallow: /institution-dashboard
+Disallow: /institution-portal
+Disallow: /institution-registration
+Disallow: /institution-status
+Disallow: /institution/appointments
+Disallow: /institution/devices
+Disallow: /institution/patients
+Disallow: /institution/personnel
+Disallow: /institution/reports
+Disallow: /institution/settings
+Disallow: /insurance-cards
+Disallow: /intake-form
+Disallow: /iot-monitoring
+Disallow: /ipd-wards
+Disallow: /kiosk
+Disallow: /lab-management
+Disallow: /lab-orders
+Disallow: /map
+Disallow: /marketplace
+Disallow: /marketplace-users
+Disallow: /maternal-child
+Disallow: /medical-records
+Disallow: /medical-shift-hr
+Disallow: /medications
+Disallow: /multi-center
+Disallow: /my-deliveries
+Disallow: /notifications
+Disallow: /onboarding
+Disallow: /opd
+Disallow: /patient-flow
+Disallow: /patient-registration
+Disallow: /paye-calculations
+Disallow: /payment-cancel
+Disallow: /payment-cancelled
+Disallow: /payment-return
+Disallow: /payment-success
+Disallow: /pharmacy-inventory
+Disallow: /pharmacy-management
+Disallow: /pharmacy-portal
+Disallow: /pharmacy-verify
+Disallow: /prescriptions
+Disallow: /privacy-security
+Disallow: /procedure-management
+Disallow: /procurement
+Disallow: /profile$
+Disallow: /provider-calendar
 Disallow: /provider-dashboard
 Disallow: /provider-portal
-Disallow: /pharmacy-portal
-Disallow: /profile
-Disallow: /settings
-Disallow: /medical-records
-Disallow: /chat
-Disallow: /wallet
-Disallow: /auth
-Disallow: /dashboard
-Disallow: /onboarding
-Disallow: /booking-confirmed
-Disallow: /payment-success
-Disallow: /payment-cancel
-Disallow: /payment-return
-Disallow: /payment-cancelled
-
-# Internal / QA — never index
-Disallow: /testing
-Disallow: /documentation
+Disallow: /provider-profile/
 Disallow: /queue-display
-Disallow: /kiosk
-
-# Crawl hints
-Crawl-delay: 0
+Disallow: /referrals
+Disallow: /reset-password
+Disallow: /role-management
+Disallow: /settings
+Disallow: /shared-equipment
+Disallow: /staff-dashboard
+Disallow: /super-admin-dashboard
+Disallow: /symptoms
+Disallow: /teaching-research
+Disallow: /testing
+Disallow: /theatre
+Disallow: /triage
+Disallow: /video-call/
+Disallow: /video-consultations
+Disallow: /video-dashboard
+Disallow: /visit-summary/
+Disallow: /waitlist
+Disallow: /wallet
+Disallow: /zambia-compliance
+Disallow: /zra-smart-invoice
 
 Sitemap: https://www.doc0clock.online/sitemap.xml
-
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-# AI assistants / answer engines — explicitly welcome on public pages
-User-agent: GPTBot
-Allow: /
-
-User-agent: ChatGPT-User
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
-User-agent: Google-Extended
-Allow: /
-
-User-agent: cohere-ai
-Allow: /
-
-User-agent: Meta-WebIndexer
-Allow: /
-
-User-agent: CCBot
-Allow: /
-
-User-agent: Applebot-Extended
-Allow: /
-
-User-agent: Bytespider
-Allow: /
-
-User-agent: Amazonbot
-Allow: /

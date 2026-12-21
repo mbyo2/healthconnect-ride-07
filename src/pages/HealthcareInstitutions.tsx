@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { SITE_URL } from "@/lib/seo";
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -165,7 +166,8 @@ export const HealthcareInstitutions = () => {
           name="description"
           content="Explore accredited hospitals, clinics, pharmacies, and laboratories across Zambia. Check services, emergency care, beds, and book appointments."
         />
-        <link rel="canonical" href="https://doc0clock.online/healthcare-institutions" />
+        <link rel="canonical" href={`${SITE_URL}/healthcare-institutions`} />
+        <meta property="og:url" content={`${SITE_URL}/healthcare-institutions`} />
       </Helmet>
 
       {/* ── Hero Banner ── */}

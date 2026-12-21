@@ -1,4 +1,5 @@
 import { Helmet } from 'react-helmet-async';
+import { SITE_URL } from '@/lib/seo';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -704,7 +705,8 @@ export const PricingPage = () => {
         <meta name="description" content="Free for patients. Pay-per-booking for providers. Transparent pricing for pharmacies and hospitals." />
         <meta property="og:title" content="Pricing | Doc' O Clock" />
         <meta property="og:description" content="Simple, transparent healthcare pricing." />
-        <link rel="canonical" href="https://doc0clock.online/pricing" />
+        <link rel="canonical" href={`${SITE_URL}/pricing`} />
+        <meta property="og:url" content={`${SITE_URL}/pricing`} />
       </Helmet>
     <div className="container mx-auto py-8 space-y-10">
       <div className="text-center space-y-4">

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { SITE_URL } from "@/lib/seo";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -198,7 +199,8 @@ const Emergency = () => {
           name="description"
           content="Emergency help across Zambia: call 116 or 112, alert your contacts, share your location, and find 24h hospitals, ambulances, and pharmacies."
         />
-        <link rel="canonical" href="https://doc0clock.online/emergency" />
+        <link rel="canonical" href={`${SITE_URL}/emergency`} />
+        <meta property="og:url" content={`${SITE_URL}/emergency`} />
       </Helmet>
       <div className="min-h-screen bg-background">
         <main className="container mx-auto px-4 py-6 space-y-6 max-w-7xl">

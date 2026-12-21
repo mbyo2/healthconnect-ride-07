@@ -474,7 +474,7 @@ const InstitutionSettings = () => {
     <div className="min-h-screen bg-canvas text-midnight font-sans transition-colors pb-16">
       <Helmet>
         <title>Institution Settings | Doc&apos; O Clock</title>
-        <link rel="canonical" href="https://doc0clock.online/institution/settings" />
+        <meta name="robots" content="noindex, nofollow" />
       </Helmet>
       <div className="doc-page-header px-4 sm:px-6 py-5">
         <div className="max-w-4xl mx-auto flex items-center gap-3">

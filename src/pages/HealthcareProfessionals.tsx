@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { SITE_URL } from "@/lib/seo";
 import { ALL_CLINICIAN_ROLES, CONSULTABLE_PROVIDER_ROLES } from '@/config/roleConfig';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -179,7 +180,8 @@ const HealthcareProfessionals = () => {
           name="description"
           content="Find verified doctors, nurses, and specialists across Zambia. Compare ratings, fees, availability, and book in-clinic or video consultations."
         />
-        <link rel="canonical" href="https://doc0clock.online/healthcare-professionals" />
+        <link rel="canonical" href={`${SITE_URL}/healthcare-professionals`} />
+        <meta property="og:url" content={`${SITE_URL}/healthcare-professionals`} />
       </Helmet>
       {/* Header */}
       <div className="doc-page-header px-4 sm:px-6 py-5">
