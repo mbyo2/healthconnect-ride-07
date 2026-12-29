@@ -6,6 +6,8 @@ import { Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { getCachedData, cacheData } from '@/utils/cache-manager';
 import { useAuth } from '@/context/AuthContext';
+import { DoseTimingChips } from '@/components/clinical/DoseTiming';
+import { parseDoseTiming } from '@/utils/dose-timing';
 
 interface Prescription {
   id: string;
@@ -113,9 +115,13 @@ export const PrescriptionStatus = () => {
                 <span className="text-muted-foreground">Dosage:</span>
                 <span>{prescription.dosage}</span>
               </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Time:</span>
+                <DoseTimingChips times={parseDoseTiming(prescription.instructions).times} />
+              </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Directions:</span>
-                <span>{prescription.instructions}</span>
+                <span>{parseDoseTiming(prescription.instructions).rest}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Prescribed:</span>

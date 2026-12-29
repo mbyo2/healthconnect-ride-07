@@ -14,6 +14,8 @@ import { friendlyErrorMessage } from "@/utils/friendly-error";
 import { useInstitutionContext } from "@/hooks/useInstitutionContext";
 import { PatientQuickCreateDialog } from "@/components/hospital/PatientQuickCreateDialog";
 import { UserPlus } from "lucide-react";
+import { DoseTimingPicker } from "@/components/clinical/DoseTiming";
+import { withDoseTiming, type DoseTime } from "@/utils/dose-timing";
 
 interface MedicationItem {
   id: string;
@@ -23,6 +25,7 @@ interface MedicationItem {
   duration: string;
   quantity: string;
   notes: string;
+  times: DoseTime[];
 }
 
 export const PrescriptionWriter = () => {
@@ -44,6 +47,7 @@ export const PrescriptionWriter = () => {
       duration: "7",
       quantity: "14",
       notes: "Take with food",
+      times: ["Morning", "Evening"],
     }
   ]);
 
@@ -90,6 +94,7 @@ export const PrescriptionWriter = () => {
         duration: "7",
         quantity: "7",
         notes: "",
+        times: ["Morning"],
       }
     ]);
   };
@@ -144,6 +149,10 @@ export const PrescriptionWriter = () => {
     }
 
     const invalid = medications.some((m) => !m.medication_name.trim() || !m.dosage.trim());
+    if (medications.some((m) => m.times.length === 0)) {
+      toast.error("Tick the time to take each medicine — Morning, Afternoon, Evening or Night");
+      return;
+    }
     if (invalid) {
       toast.error("Please fill in medication name and dosage for all items");
       return;
@@ -174,7 +183,7 @@ export const PrescriptionWriter = () => {
         patient_id: selectedPatient.id,
         medication_name: m.medication_name.trim(),
         dosage: `${m.dosage} - ${m.frequency}`,
-        instructions: `${m.frequency}. ${m.notes || ''}`.trim(),
+        instructions: withDoseTiming(m.times, `${m.frequency}. ${m.notes || ''}`),
         duration_days: parseInt(m.duration) || 7,
         quantity: parseInt(m.quantity) || 1,
         provider_id: user.id,
@@ -215,6 +224,7 @@ export const PrescriptionWriter = () => {
           duration: "7",
           quantity: "14",
           notes: "Take with food",
+          times: ["Morning", "Evening"],
         }
       ]);
     } catch (error: any) {
@@ -423,6 +433,11 @@ export const PrescriptionWriter = () => {
                   />
                 </div>
               </div>
+
+              <DoseTimingPicker
+                value={m.times}
+                onChange={(times) => setMedications((prev) => prev.map((x) => (x.id === m.id ? { ...x, times } : x)))}
+              />
 
               <div>
                 <Label className="font-semibold">Instructions / Notes</Label>

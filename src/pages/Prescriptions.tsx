@@ -30,6 +30,8 @@ import { SuggestionBanner, HealthTipCard, NextStepsCard } from "@/components/gui
 import { useNavigate } from "react-router-dom";
 import { providerDisplayName } from "@/utils/providerDisplay";
 import { friendlyErrorMessage } from "@/utils/friendly-error";
+import { DoseTimingPicker } from "@/components/clinical/DoseTiming";
+import { withDoseTiming, type DoseTime } from "@/utils/dose-timing";
 
 interface MedicationItem {
   id: string;
@@ -39,6 +41,7 @@ interface MedicationItem {
   quantity: number;
   duration_days: number;
   refills_remaining: number;
+  times: DoseTime[];
 }
 
 const COMMON_DOSAGES = [
@@ -130,6 +133,7 @@ export const Prescriptions = () => {
       quantity: 10,
       duration_days: 5,
       refills_remaining: 0,
+      times: ["Morning", "Evening"],
     }
   ]);
 
@@ -250,6 +254,7 @@ export const Prescriptions = () => {
         quantity: 10,
         duration_days: 7,
         refills_remaining: 0,
+        times: ["Morning", "Evening"],
       }
     ]);
   };
@@ -368,6 +373,10 @@ export const Prescriptions = () => {
       return;
     }
 
+    if (medicationItems.some((m) => !m.times?.length)) {
+      toast.error("Tick the time to take each medicine — Morning, Afternoon, Evening or Night");
+      return;
+    }
     const invalidItems = medicationItems.filter((m) => !m.medication_name.trim() || !m.dosage.trim());
     if (invalidItems.length > 0) {
       toast.error("Please fill in the medication name and dosage for all items");
@@ -437,7 +446,7 @@ export const Prescriptions = () => {
         prescription_number: rxNumber,
         medication_name: item.medication_name.trim(),
         dosage: item.dosage.trim(),
-        instructions: item.instructions.trim(),
+        instructions: withDoseTiming(item.times ?? [], item.instructions),
         quantity: item.quantity || 1,
         duration_days: item.duration_days || 7,
         refills_remaining: item.refills_remaining || 0,
@@ -511,6 +520,7 @@ export const Prescriptions = () => {
           quantity: 10,
           duration_days: 5,
           refills_remaining: 0,
+          times: ["Morning", "Evening"],
         }
       ]);
       queryClient.invalidateQueries({ queryKey: ["prescriptions"] });
@@ -869,6 +879,10 @@ export const Prescriptions = () => {
                             </div>
                           </div>
 
+                          <DoseTimingPicker
+                            value={item.times ?? []}
+                            onChange={(times) => setMedicationItems((prev) => prev.map((x) => (x.id === item.id ? { ...x, times } : x)))}
+                          />
                           <div>
                             <label className="font-bold text-foreground">Instructions *</label>
                             <input

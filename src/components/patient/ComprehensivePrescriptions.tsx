@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { SkeletonLine } from "@/components/ui/skeleton-kit";
 import { useAuth } from '@/context/AuthContext';
+import { DoseTimingChips } from '@/components/clinical/DoseTiming';
+import { parseDoseTiming } from '@/utils/dose-timing';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -344,8 +346,10 @@ export const ComprehensivePrescriptions = () => {
 
                 {/* Instructions */}
                 <div>
+                  <span className="font-medium text-muted-foreground text-sm">Time to take:</span>
+                  <div className="mt-1"><DoseTimingChips times={parseDoseTiming(prescription.instructions).times} /></div>
                   <span className="font-medium text-muted-foreground text-sm">Instructions:</span>
-                  <p className="text-sm mt-1">{prescription.instructions}</p>
+                  <p className="text-sm mt-1">{parseDoseTiming(prescription.instructions).rest}</p>
                 </div>
 
                 {/* Indication */}
